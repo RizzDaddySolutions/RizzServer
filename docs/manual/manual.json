@@ -1,0 +1,45 @@
+{
+  "product": "RizzServer",
+  "publisher": "RizzDaddy Solutions",
+  "repoUrl": "https://github.com/RizzDaddySolutions/RizzServer",
+  "icon": "RizzServer.App/Assets/icon.svg",
+  "copyright": "Copyright © {{year}} RizzDaddy Solutions. All rights reserved.",
+  "notice": "RizzServer is a data gateway. Safety functions, interlocks and trips belong in PLCs and safety instrumented systems, never only in a gateway, an OPC UA client or a script. The information in this manual is subject to change without notice.",
+  "pageSize": "Letter",
+  "related": [
+    { "title": "README", "summary": "Feature overview: drivers and tag addresses, the Protocol Designer, the REST API, config as code, data model, outputs, security and redundancy" },
+    { "title": "Driver Plugin Guide (docs/PLUGINS.md)", "summary": "Writing a driver for a protocol RizzServer does not speak, with the RizzServer.Sdk contract" },
+    { "title": "OpenAPI document", "summary": "Every REST endpoint of a running service, at /openapi/v1.json" }
+  ],
+  "books": [
+    {
+      "id": "installation-manual",
+      "title": "Installation and Configuration Manual",
+      "kicker": "Installation and deployment",
+      "subtitle": "Installing the desktop app and the headless service on Windows, Linux, macOS and Docker, configuring them, and connecting the app to a server",
+      "audience": "System integrators and the IT and OT administrators who install, configure and maintain RizzServer",
+      "summary": "It covers the system requirements, building the installation packages, installing the desktop app and the headless service on every supported platform, configuring the service and its API keys, connecting the desktop app to a headless server, and upgrading, backing up and removing RizzServer.",
+      "contents": [
+        { "part": "Planning", "intro": "What RizzServer is made of, which platforms it runs on, and what a computer needs to run it." },
+        "introduction",
+        "requirements",
+        { "part": "Installing", "intro": "Building the packages once, then installing them on each platform, as a desktop app, a background service or a container." },
+        "building-packages",
+        "windows",
+        "linux",
+        "macos",
+        "docker",
+        { "part": "Configuring", "intro": "Setting up the headless service, connecting the desktop app to it, and checking that everything works." },
+        "service-configuration",
+        "connecting-the-desktop-app",
+        "verifying",
+        { "part": "Keeping it running", "intro": "Upgrades, backups and removing RizzServer cleanly." },
+        "maintenance",
+        { "appendices": true },
+        "ports-and-paths",
+        "command-line-and-environment",
+        "troubleshooting"
+      ]
+    }
+  ]
+}

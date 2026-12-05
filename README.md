@@ -2,6 +2,8 @@
 
 A cross-platform (Windows, Linux, macOS) OPC UA server with an Avalonia desktop UI inspired by industrial configuration tools. It gathers data from other protocols and serves it as OPC UA nodes. Built on .NET 10.
 
+**Installing?** Read the **[Installation and Configuration Manual](docs/RizzServer-Installation-and-Configuration-Manual.pdf)** (PDF): building the packages, installing the desktop app and the headless service on Windows, Linux, macOS and Docker with every terminal command, configuring the service and its API keys, and connecting the desktop app to a headless server. Its chapters are also readable on GitHub in [docs/manual/content](docs/manual/content/), and [docs/manual](docs/manual/README.md) explains how to rebuild it.
+
 | Protocol | Driver | Tag address |
 |---|---|---|
 | Modbus TCP | NModbus | `HR100`, `IR100`, `C5`, `DI5` (zero-based; 32/64-bit types span registers, optional word swap) |
@@ -38,7 +40,7 @@ Writable tags push OPC UA writes back to the device through the owning driver.
 dotnet run --project RizzServer.App
 ```
 
-Configuration is stored in `%AppData%\RizzServer\config.json` (Windows) or `~/.config/RizzServer/config.json` (Linux/macOS), with passwords encrypted (see Security below). Certificates live in a `pki` folder next to it, and UI preferences (theme, window size and position, pane sizes) in `ui-settings.json`. Set the `RIZZSERVER_DATA_DIR` environment variable to keep all of these in another folder (portable use).
+Configuration is stored in `%AppData%\RizzServer\config.json` (Windows), `~/.config/RizzServer/config.json` (Linux) or `~/Library/Application Support/RizzServer/config.json` (macOS), with passwords encrypted (see Security below). Certificates live in a `pki` folder next to it, and UI preferences (theme, window size and position, pane sizes) in `ui-settings.json`. Set the `RIZZSERVER_DATA_DIR` environment variable to keep all of these in another folder (portable use).
 
 **View ▸ Theme: System / Light / Dark** switches the look; System follows the operating system and is the default. The window remembers its size, position and maximised state. Default endpoint: `opc.tcp://<host>:4840/RizzServer`.
 
@@ -104,9 +106,9 @@ curl -N -H "Authorization: Bearer $KEY" "http://127.0.0.1:5080/api/v1/stream?sna
 
 - Editing is locked while the service's runtime runs, like locally; a start or stop done by someone else shows up within a second or two.
 - Users are managed on the service directly (the password is hashed there); serial ports can't be listed for the remote machine, so the wizard asks you to type the port name.
-- The API key is never saved, only the last address. Use HTTPS (reverse proxy) when connecting across a network.
+- **The API key is typed once.** After a successful connection it is saved in the operating system's secure store, per service address: Windows Credential Manager, the macOS Keychain, or the Secret Service keyring on Linux (GNOME Keyring, KWallet) via libsecret. Next time the window fills it in; typing a new key replaces it, and *Forget saved key* (or clearing *Remember the key*) removes it. Keys are never written to `ui-settings.json`. Without a keyring (some minimal Linux desktops) nothing is saved and the key is asked for each time. Use HTTPS (built-in, or a reverse proxy) or an SSH tunnel when connecting across a network.
 
-Deployment files: `Dockerfile` and `deploy/docker-compose.yml`, `deploy/rizzserver.service` (systemd), `deploy/install-windows-service.ps1`. Build a self-contained service with `./installer/publish-portable.ps1 -Component Service`. The Docker, systemd and Windows-service files have not been run yet; the service itself is tested as a plain process (Windows).
+Deployment files: `Dockerfile` and `deploy/docker-compose.yml` (the API listens on HTTPS with a self-signed certificate inside the container), `deploy/rizzserver.service` (systemd), `deploy/install-windows-service.ps1`, `deploy/com.rizzdaddysolutions.rizzserver.plist` (macOS launchd). Step-by-step instructions are in the [manual](docs/RizzServer-Installation-and-Configuration-Manual.pdf). Build a self-contained service with `./installer/publish-portable.ps1 -Component Service`. The Docker, systemd and Windows-service files have not been run yet; the service itself is tested as a plain process (Windows).
 ## Config as code
 
 A project is plain data, so it can live in Git and be reviewed like code.

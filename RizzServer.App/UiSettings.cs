@@ -38,7 +38,7 @@ public sealed class UiSettings
     public double LogHeight { get; set; } = 190;
     public bool LogVisible { get; set; } = true;
 
-    /// <summary>Last service address typed in Connect to Service (the API key is never saved).</summary>
+    /// <summary>Last service address typed in Connect to Service. API keys are never written here: they go to the OS secure store (ApiKeyStore).</summary>
     public string LastServiceUrl { get; set; } = "";
 
     public static UiSettings Load()

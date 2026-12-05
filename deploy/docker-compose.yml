@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     ports:
       - "4840:4840"                 # OPC UA
-      - "127.0.0.1:5080:5080"       # REST API: loopback only; put a TLS reverse proxy in front to expose it
+      - "127.0.0.1:5080:5080"       # REST API (HTTPS, self-signed): loopback only; put a reverse proxy with a real certificate in front to expose it
     environment:
       # RIZZSERVER_API_KEY: "choose-a-long-random-key"   # otherwise generated on first start (see `docker logs`)
       RIZZSERVER_AUTOSTART: "true"
