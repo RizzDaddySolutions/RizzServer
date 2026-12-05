@@ -263,6 +263,59 @@ public static class Dialogs
         return result;
     }
 
+    /// <summary>
+    /// Asks whether to trust a service's HTTPS certificate that this computer does not trust (self-signed, or another name),
+    /// showing its fingerprint and how to check it on the server. True = trust it for this address.
+    /// </summary>
+    public static async Task<bool> TrustCertificateAsync(Window owner, Uri url, RizzServer.Core.Api.ServiceCertificateException problem)
+    {
+        var cert = problem.Certificate;
+        var result = false;
+        var intro = problem.Changed
+            ? $"The HTTPS certificate of {url.Host} has CHANGED since you trusted it. That is expected after the service renewed or replaced its certificate, but it is also what an attacker in the middle would cause. Trust the new certificate only after checking its fingerprint on the server."
+            : $"{url.Host} uses an HTTPS certificate that this computer does not trust{(cert.IsSelfSigned ? " (it is self-signed, as the service's own certificate is)" : "")}. Check that the fingerprint below is the server's before trusting it; RizzServer will then accept this certificate, and only this one, for {url.GetLeftPart(UriPartial.Authority)}.";
+        var dlg = Build(problem.Changed ? "Certificate changed" : "Trust this certificate?", intro, owner, out var buttons);
+        dlg.Name = "TrustCertificateWindow";
+        var panel = (StackPanel)dlg.Content!;
+
+        var details = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*"), RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto"), MaxWidth = 460 };
+        void Row(int row, string label, string value)
+        {
+            var l = new TextBlock { Text = label, Opacity = 0.7, Margin = new Avalonia.Thickness(0, 2, 12, 2) };
+            var v = new TextBlock { Text = value, TextWrapping = Avalonia.Media.TextWrapping.Wrap, Margin = new Avalonia.Thickness(0, 2) };
+            Grid.SetRow(l, row); Grid.SetRow(v, row); Grid.SetColumn(v, 1);
+            details.Children.Add(l); details.Children.Add(v);
+        }
+        Row(0, "Issued to", cert.Subject);
+        Row(1, "Names", cert.Names.Count == 0 ? "(none)" : string.Join(", ", cert.Names) + (cert.NameMismatch ? $"  (does not include {url.Host})" : ""));
+        Row(2, "Valid", $"{cert.NotBefore:yyyy-MM-dd} to {cert.NotAfter:yyyy-MM-dd}{(cert.IsExpired ? "  (EXPIRED)" : "")}");
+        Row(3, "Issued by", cert.Issuer);
+        panel.Children.Insert(1, details);
+
+        panel.Children.Insert(2, new TextBlock { Text = "SHA-256 fingerprint", FontWeight = Avalonia.Media.FontWeight.SemiBold });
+        panel.Children.Insert(3, new TextBox
+        {
+            Text = cert.Sha256Display, IsReadOnly = true, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 460,
+            FontFamily = new Avalonia.Media.FontFamily("Cascadia Mono,Consolas,Menlo,DejaVu Sans Mono,monospace"), Name = "CertFingerprint",
+        });
+        panel.Children.Insert(4, new TextBlock
+        {
+            Text = "On the server, print its fingerprint and compare:\n" +
+                   "  Linux/macOS:  openssl pkcs12 -in <data folder>/service-cert.pfx -nokeys -passin pass: | openssl x509 -noout -fingerprint -sha256\n" +
+                   "  Windows:  see \"Trusting a self-signed certificate\" in the Installation Manual",
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 460, FontSize = 11, Opacity = 0.75,
+        });
+
+        var trust = new Button { Content = problem.Changed ? "Trust the new certificate" : "Trust and connect", MinWidth = 80, Name = "TrustButton" };
+        var cancel = new Button { Content = "Cancel", MinWidth = 80, IsCancel = true, IsDefault = true, Name = "TrustCancel" };
+        trust.Click += (_, _) => { result = true; dlg.Close(); };
+        cancel.Click += (_, _) => dlg.Close();
+        buttons.Children.Add(trust);
+        buttons.Children.Add(cancel);
+        await dlg.ShowDialog(owner);
+        return result;
+    }
+
     public static async Task MessageAsync(Window owner, string title, string text)
     {
         var dlg = Build(title, text, owner, out var buttons);
@@ -281,7 +334,7 @@ public static class Dialogs
             HorizontalAlignment = HorizontalAlignment.Right,
         };
         var panel = new StackPanel { Margin = new Avalonia.Thickness(20), Spacing = 16 };
-        panel.Children.Add(new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 380 });
+        panel.Children.Add(new TextBlock { Text = text, TextWrapping = Avalonia.Media.TextWrapping.Wrap, MaxWidth = 460 });
         panel.Children.Add(buttons);
         return new Window
         {

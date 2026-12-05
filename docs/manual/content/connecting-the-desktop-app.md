@@ -14,6 +14,8 @@ You need:
 - The **service address**: `http://127.0.0.1:5080` on the same computer or through an SSH tunnel,
   `https://<host>:5080` with the built-in HTTPS, or `https://<proxy name>` behind a reverse proxy (see
   [Exposing the API on the network](service-configuration.md#exposing-the-api-on-the-network)).
+- For an `https://` address with the service's self-signed certificate: nothing to prepare. The app asks you to
+  trust the certificate the first time (see [Trusting a self-signed certificate](#trusting-a-self-signed-certificate)).
 - An **API key** with the **Admin** role, printed when the service was installed or created with `keys create`
   (see [API keys](service-configuration.md#api-keys)).
 - The desktop app's own runtime **stopped** (**Stop Runtime** in the toolbar).
@@ -24,7 +26,8 @@ You need:
 2. Type the **Service address**. A scheme is optional: `gateway01:5080` means `http://gateway01:5080`.
 3. Paste the **API key**.
 4. Leave **Remember the key on this computer** ticked. The text beside it names the store the key goes to.
-5. Choose **Connect**.
+5. Choose **Connect**. For a service with a self-signed certificate, **Trust this certificate?** appears first; see
+   [Trusting a self-signed certificate](#trusting-a-self-signed-certificate).
 
 The project tree now shows the service's project, and the status bar reads `Remote: <address>`. After a successful
 connection the key is saved for that address; the event log notes *Saved the API key for … in …*.
@@ -128,32 +131,57 @@ succeeds and the event log explains why the key was not saved.
 
 ## Trusting a self-signed certificate
 
-With the built-in HTTPS (see [Exposing the API on the network](service-configuration.md#b-built-in-https)), the
-service uses a self-signed certificate that the engineering computer does not trust yet, and the connection fails
-with a certificate error. Trust it once on each engineering computer.
+With the built-in HTTPS (see [Exposing the API on the network](service-configuration.md#b-built-in-https)) or the
+Docker image, the service uses a self-signed certificate that the engineering computer does not trust. The first
+time you connect, **Connect to Service** shows **Trust this certificate?** with the certificate's names, validity and
+**SHA-256 fingerprint**.
 
-**1. Get the certificate.** From the engineering computer (OpenSSL is included in macOS and Linux, and in Git for
-Windows):
+1. On the server, print the fingerprint of its certificate:
+
+   ```bash
+   # Linux (systemd service)
+   sudo openssl pkcs12 -in /var/lib/rizzserver/service-cert.pfx -nokeys -passin pass: | openssl x509 -noout -fingerprint -sha256
+
+   # macOS (launchd daemon)
+   openssl pkcs12 -in /usr/local/var/rizzserver/service-cert.pfx -nokeys -passin pass: | openssl x509 -noout -fingerprint -sha256
+
+   # Docker (on the host)
+   docker cp rizzserver:/data/service-cert.pfx /tmp/rizz-cert.pfx
+   openssl pkcs12 -in /tmp/rizz-cert.pfx -nokeys -passin pass: | openssl x509 -noout -fingerprint -sha256
+   ```
+
+   ```powershell
+   # Windows service
+   $c = [System.Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadPkcs12FromFile('C:\ProgramData\RizzServer\service-cert.pfx', '')
+   $c.GetCertHashString('SHA256')
+   ```
+
+2. Compare it with the fingerprint in the window (Windows prints it without colons). If they match, choose **Trust
+   and connect**. If they do not, choose **Cancel**: something between you and the server is presenting another
+   certificate.
+
+From then on the app accepts **that certificate, and only that one**, for that address, with no prompt. Trusting it
+does not change the computer's certificate store and does not affect browsers or other programs. The fingerprint is
+kept in `ui-settings.json` (it is not a secret); the window shows *You trusted this service's HTTPS certificate* and
+**Forget certificate** removes it.
+
+When the certificate later changes (the service renews its self-signed certificate every two years, or you install
+a new one), the window says **Certificate changed** and asks again. Check the new fingerprint on the server before
+trusting it: an unexpected change can mean someone is intercepting the connection.
+
+A certificate the computer already trusts (one from your company's certificate authority, or a reverse proxy with a
+public certificate) is accepted without a prompt, as long as its name matches the address.
+
+### Trusting the certificate system-wide instead
+
+To have every program on the engineering computer trust the service's certificate (curl, browsers, scripts), add it
+to the operating system's store instead. Get it from the engineering computer (OpenSSL is included in macOS and
+Linux, and in Git for Windows), check its fingerprint as above, and trust it:
 
 ```bash
 openssl s_client -connect gateway01:5080 -servername gateway01 </dev/null 2>/dev/null | openssl x509 -out gateway01.crt
 openssl x509 -in gateway01.crt -noout -subject -fingerprint -sha256
 ```
-
-**2. Check that it is really the server's.** On the server, print the fingerprint of its certificate and compare the
-two:
-
-```bash
-sudo openssl pkcs12 -in /var/lib/rizzserver/service-cert.pfx -nokeys -passin pass: | openssl x509 -noout -fingerprint -sha256
-```
-
-```powershell
-# Windows server
-$c = [System.Security.Cryptography.X509Certificates.X509CertificateLoader]::LoadPkcs12FromFile('C:\ProgramData\RizzServer\service-cert.pfx', '')
-$c.GetCertHashString('SHA256')
-```
-
-**3. Trust it** on the engineering computer:
 
 ```powershell
 # Windows (current user; no administrator rights needed)
@@ -173,6 +201,6 @@ sudo cp gateway01.crt /etc/pki/ca-trust/source/anchors/rizzserver-gateway01.crt
 sudo update-ca-trust
 ```
 
-**4. Connect with the host name** in the certificate (`https://gateway01:5080`). The certificate names `localhost`,
-`127.0.0.1` and the server's host name; an IP address or another name does not match. Add the name to DNS or to the
-engineering computer's hosts file if it does not resolve.
+Then connect with the **host name** in the certificate (`https://gateway01:5080`): the certificate names `localhost`,
+`127.0.0.1` and the server's host name, and a system-wide trust also checks the name. (Trusting it in the app with the
+prompt does not need the name to match.)

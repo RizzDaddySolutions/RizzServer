@@ -41,6 +41,12 @@ public sealed class UiSettings
     /// <summary>Last service address typed in Connect to Service. API keys are never written here: they go to the OS secure store (ApiKeyStore).</summary>
     public string LastServiceUrl { get; set; } = "";
 
+    /// <summary>
+    /// HTTPS certificates the user chose to trust in Connect to Service, by service address (see ApiKeyStore.AccountFor):
+    /// SHA-256 fingerprints, upper-case hex. Public data, not secrets: a fingerprint only says which certificate to accept.
+    /// </summary>
+    public Dictionary<string, string> TrustedCertificates { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     public static UiSettings Load()
     {
         try

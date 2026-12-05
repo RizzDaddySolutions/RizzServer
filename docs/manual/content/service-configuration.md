@@ -152,9 +152,10 @@ Set an `https://` address in `service.json` (or `RIZZSERVER_API_URLS`) and resta
 ```
 
 On the first start the service creates a self-signed certificate (`service-cert.pfx`, valid two years and replaced
-with a new one at the first start within 30 days of expiry, when it has to be trusted again) for `localhost`, `127.0.0.1` and the computer's host name. Connect with the
-**host name** (`https://gateway01:5080`), not the IP address, and trust the certificate on each engineering computer
-(see [Trusting a self-signed certificate](connecting-the-desktop-app.md#trusting-a-self-signed-certificate)).
+with a new one at the first start within 30 days of expiry, when it has to be trusted again) for `localhost`, `127.0.0.1` and the computer's host name. The desktop app asks you to trust it the first
+time it connects, showing its fingerprint to compare with the server's (see
+[Trusting a self-signed certificate](connecting-the-desktop-app.md#trusting-a-self-signed-certificate)). Other
+clients (curl, scripts) need it in their computer's certificate store, or `curl -k` for a quick test.
 
 To use a certificate from your company's certificate authority instead, export it with its private key as a PFX file,
 place it in the data folder, and name it:
