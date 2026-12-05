@@ -134,12 +134,12 @@ public sealed partial class AppState : ObservableObject
     }
 
     /// <summary>Opens the project of a headless service. Throws <see cref="ServiceApiException"/> when it can't be reached.</summary>
-    public async Task ConnectRemoteAsync(Uri url, string apiKey)
+    public async Task ConnectRemoteAsync(Uri url, string apiKey, string? pinnedCertificate = null)
     {
         if (IsRemote) throw new InvalidOperationException("Already connected to a service.");
         if (_local.IsRunning) throw new InvalidOperationException("Stop the local runtime before connecting to a service.");
 
-        var remote = await RemoteBackend.ConnectAsync(url, apiKey, AddRemoteLog);
+        var remote = await RemoteBackend.ConnectAsync(url, apiKey, pinnedCertificate, AddRemoteLog);
         Detach(_local);
         Attach(remote);
         ConfigReplaced?.Invoke();

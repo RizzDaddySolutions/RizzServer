@@ -61,9 +61,9 @@ start.
 curl -k https://127.0.0.1:5080/health
 ```
 
-`-k` tells curl to accept the self-signed certificate. For the desktop app, either trust the certificate (see
-[Trusting a self-signed certificate](connecting-the-desktop-app.md#trusting-a-self-signed-certificate)) or put a
-reverse proxy with a real certificate in front (see
+`-k` tells curl to accept the self-signed certificate. The desktop app asks you to trust it the first time it
+connects (see [Trusting a self-signed certificate](connecting-the-desktop-app.md#trusting-a-self-signed-certificate));
+for many users, put a reverse proxy with a real certificate in front instead (see
 [Exposing the API on the network](service-configuration.md#exposing-the-api-on-the-network)). To use your own
 certificate, copy the PFX into the volume and set `CertificatePath` and `CertificatePassword` in `/data/service.json`.
 

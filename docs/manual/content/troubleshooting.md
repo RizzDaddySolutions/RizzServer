@@ -37,7 +37,8 @@ printed. The same two commands fix it.
 | *The service rejected the API key* | Wrong, revoked or Viewer-only key; or the address is blocked after ten wrong keys | Check with `keys list`; wait five minutes after repeated failures |
 | *The service rejected the saved API key …* | The saved key was revoked or replaced | Type the current key; it replaces the saved one |
 | Connection refused, timed out | The API listens on loopback only, a firewall blocks 5080, the service is down | Use an SSH tunnel or set up HTTPS; open the port; check the service |
-| SSL / certificate error | The self-signed certificate is not trusted, or the name does not match | [Trust the certificate](connecting-the-desktop-app.md#trusting-a-self-signed-certificate) and connect with the host name |
+| *The service's certificate was not trusted* | **Trust this certificate?** was cancelled | Connect again, check the fingerprint on the server and choose **Trust and connect** ([details](connecting-the-desktop-app.md#trusting-a-self-signed-certificate)) |
+| **Certificate changed** | The service has a new certificate (renewed or replaced), or something intercepts the connection | Compare the new fingerprint with the server's before trusting it |
 | *Stop the local runtime before connecting to a service* | The app's own runtime is running | **Stop Runtime**, then connect |
 
 ## The key is asked for every time

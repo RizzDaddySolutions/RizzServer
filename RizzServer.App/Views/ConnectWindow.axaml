@@ -26,6 +26,12 @@
       <TextBlock x:Name="RememberNote" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
 
+    <Grid x:Name="CertPanel" ColumnDefinitions="*,Auto" IsVisible="False">
+      <TextBlock x:Name="CertText" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button Grid.Column="1" Content="Forget certificate" Margin="8,0,0,0" Padding="10,3" FontSize="12"
+              Click="OnForgetCertificate" />
+    </Grid>
+
     <TextBlock x:Name="ErrorText" Foreground="IndianRed" TextWrapping="Wrap" IsVisible="False" />
 
     <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right" Margin="0,4,0,0">

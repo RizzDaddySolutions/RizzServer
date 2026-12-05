@@ -51,6 +51,7 @@ public partial class ConnectWindow : Window
     private async Task LookUpSavedKeyAsync()
     {
         var ticket = ++_lookup;
+        ShowTrusted(TryParseUrl(UrlBox.Text, out var parsed) ? parsed : null);
         if (!ApiKeyStore.IsAvailable || !TryParseUrl(UrlBox.Text, out var url))
         {
             ShowSaved(null, null);
@@ -91,7 +92,7 @@ public partial class ConnectWindow : Window
             var key = usingSaved ? _savedKey! : typed;
             try
             {
-                await AppState.Instance.ConnectRemoteAsync(url, key);
+                if (!await ConnectTrustingAsync(url, key)) return;
             }
             catch (ServiceApiException ex) when (ex.IsUnauthorized && usingSaved)
             {
@@ -106,12 +107,64 @@ public partial class ConnectWindow : Window
             Close(true);
         }
         catch (ServiceApiException ex) { Fail(ex.IsUnauthorized ? "The service rejected the API key." : ex.FullMessage); }
+        catch (ServiceCertificateException ex) { Fail(ex.Message + " It was not trusted, so the app did not connect."); }
         catch (InvalidOperationException ex) { Fail(ex.Message); }
         finally
         {
             ConnectButton.IsEnabled = true;
             ConnectButton.Content = "Connect";
         }
+    }
+
+    /// <summary>
+    /// Connects with the certificate pinned for this address. When the service's certificate is not trusted by the OS (the
+    /// service's self-signed one) or differs from the pinned one, asks the user; if they trust it, pins its fingerprint and
+    /// connects again. False when the user declined.
+    /// </summary>
+    private async Task<bool> ConnectTrustingAsync(Uri url, string key)
+    {
+        var account = ApiKeyStore.AccountFor(url);
+        var pinned = UiSettings.Instance.TrustedCertificates.GetValueOrDefault(account);
+        try
+        {
+            await AppState.Instance.ConnectRemoteAsync(url, key, pinned);
+            return true;
+        }
+        catch (ServiceCertificateException ex)
+        {
+            if (!await Dialogs.TrustCertificateAsync(this, url, ex))
+            {
+                Fail(ex.Changed
+                    ? "The service's certificate has changed and was not trusted, so the app did not connect."
+                    : "The service's certificate was not trusted, so the app did not connect. Trust it, or install a certificate this computer trusts on the service.");
+                return false;
+            }
+            UiSettings.Instance.TrustedCertificates[account] = ex.Certificate.Sha256;
+            UiSettings.Instance.Save();
+            AppState.Instance.LogInfo($"Trusted the HTTPS certificate of {account} (SHA-256 {ex.Certificate.Sha256Display}).");
+            ShowTrusted(url);
+            await AppState.Instance.ConnectRemoteAsync(url, key, ex.Certificate.Sha256);   // a second refusal propagates
+            return true;
+        }
+    }
+
+    private void ShowTrusted(Uri? url)
+    {
+        var pin = url is null ? null : UiSettings.Instance.TrustedCertificates.GetValueOrDefault(ApiKeyStore.AccountFor(url));
+        CertPanel.IsVisible = pin is not null;
+        CertText.Text = pin is null ? "" : $"You trusted this service's HTTPS certificate (SHA-256 {pin[..Math.Min(16, pin.Length)]}…).";
+    }
+
+    private void OnForgetCertificate(object? sender, RoutedEventArgs e)
+    {
+        if (!TryParseUrl(UrlBox.Text, out var url)) return;
+        var account = ApiKeyStore.AccountFor(url);
+        if (UiSettings.Instance.TrustedCertificates.Remove(account))
+        {
+            UiSettings.Instance.Save();
+            AppState.Instance.LogInfo($"Stopped trusting the HTTPS certificate of {account}.");
+        }
+        ShowTrusted(url);
     }
 
     /// <summary>After a successful connection: save a newly typed key, or drop the saved one when Remember is cleared.</summary>

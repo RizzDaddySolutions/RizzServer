@@ -20,6 +20,7 @@ public sealed class RemoteBackend : IGatewayBackend
     };
 
     private readonly ServiceClient _client;
+    private readonly ServiceCertificates _tls;
     private readonly Action<LogLine> _onLog;
     private readonly CancellationTokenSource _cts = new();
     private readonly ConcurrentDictionary<string, TagBody> _pending = new();
@@ -34,9 +35,10 @@ public sealed class RemoteBackend : IGatewayBackend
     private bool _firstLog = true;
     private int _tick;
 
-    private RemoteBackend(ServiceClient client, Action<LogLine> onLog)
+    private RemoteBackend(ServiceClient client, ServiceCertificates tls, Action<LogLine> onLog)
     {
         _client = client;
+        _tls = tls;
         _onLog = onLog;
         Config = new GatewayConfig();
 
@@ -46,15 +48,25 @@ public sealed class RemoteBackend : IGatewayBackend
         _applyTimer.Start();
     }
 
-    /// <summary>Connects, reads the project and starts mirroring. Throws <see cref="ServiceApiException"/> on failure.</summary>
-    public static async Task<RemoteBackend> ConnectAsync(Uri url, string apiKey, Action<LogLine> onLog, CancellationToken ct = default)
+    /// <summary>
+    /// Connects, reads the project and starts mirroring. Throws <see cref="ServiceApiException"/> on failure, and
+    /// <see cref="ServiceCertificateException"/> when the HTTPS certificate is neither trusted by the OS nor the pinned one
+    /// (<paramref name="pinnedSha256"/>, the fingerprint the user chose to trust for this address).
+    /// </summary>
+    public static async Task<RemoteBackend> ConnectAsync(Uri url, string apiKey, string? pinnedSha256, Action<LogLine> onLog, CancellationToken ct = default)
     {
-        var client = new ServiceClient(url, apiKey);
+        var tls = new ServiceCertificates(pinnedSha256);
+        var client = new ServiceClient(url, apiKey, tls.Handler);
         try
         {
-            var status = await client.GetStatusAsync(ct);          // proves reachability and the key
+            StatusBody status;
+            try { status = await client.GetStatusAsync(ct); }      // proves reachability, the certificate and the key
+            catch (ServiceApiException ex) when (ex.IsUnreachable && tls.Rejected is { } rejected)
+            {
+                throw new ServiceCertificateException(rejected, tls.Pinned, ex);
+            }
             var project = await client.GetProjectAsync(ct);
-            var backend = new RemoteBackend(client, onLog);
+            var backend = new RemoteBackend(client, tls, onLog);
             backend.Load(project);
             await backend.ApplyStatusAsync(status, ct);
             _ = Task.Run(() => backend.PollAsync(backend._cts.Token));
@@ -63,6 +75,7 @@ public sealed class RemoteBackend : IGatewayBackend
         catch
         {
             client.Dispose();
+            tls.Dispose();
             throw;
         }
     }
@@ -354,5 +367,6 @@ public sealed class RemoteBackend : IGatewayBackend
         _cts.Cancel();
         _applyTimer.Stop();
         _client.Dispose();
+        _tls.Dispose();
     }
 }
