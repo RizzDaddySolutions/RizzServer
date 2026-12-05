@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  macOS launchd daemon for the headless RizzServer (see docs/manual/content/macos.md).
+
+    sudo mkdir -p /usr/local/rizzserver /usr/local/var/rizzserver /usr/local/var/log
+    sudo tar -xzf RizzServer.Service-<version>-osx-arm64.tar.gz -C /usr/local/rizzserver
+    sudo chown -R "$(whoami)" /usr/local/var/rizzserver
+    sudo cp deploy/com.rizzdaddysolutions.rizzserver.plist /Library/LaunchDaemons/
+    sudo sed -i '' "s/RIZZSERVER_USER/$(whoami)/" /Library/LaunchDaemons/com.rizzdaddysolutions.rizzserver.plist
+    sudo launchctl bootstrap system /Library/LaunchDaemons/com.rizzdaddysolutions.rizzserver.plist
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.rizzdaddysolutions.rizzserver</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/local/rizzserver/rizzserver-service</string>
+  </array>
+  <key>WorkingDirectory</key>
+  <string>/usr/local/rizzserver</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>RIZZSERVER_DATA_DIR</key>
+    <string>/usr/local/var/rizzserver</string>
+  </dict>
+  <!-- The account the service runs as (replaced by the sed command above). It needs write access to the data folder. -->
+  <key>UserName</key>
+  <string>RIZZSERVER_USER</string>
+  <key>RunAtLoad</key>
+  <true/>
+  <!-- Restart after a crash, not after a clean stop. -->
+  <key>KeepAlive</key>
+  <dict>
+    <key>SuccessfulExit</key>
+    <false/>
+  </dict>
+  <key>ThrottleInterval</key>
+  <integer>5</integer>
+  <key>StandardOutPath</key>
+  <string>/usr/local/var/log/rizzserver.log</string>
+  <key>StandardErrorPath</key>
+  <string>/usr/local/var/log/rizzserver.log</string>
+</dict>
+</plist>

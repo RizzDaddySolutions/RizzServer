@@ -15,8 +15,15 @@
     </StackPanel>
     <StackPanel Spacing="4">
       <TextBlock Text="API key" />
-      <TextBox x:Name="KeyBox" PasswordChar="●" PlaceholderText="print it on the service with: rizzserver-service --show-api-key" />
-      <TextBlock Classes="caption" Text="The key is not saved." />
+      <TextBox x:Name="KeyBox" PasswordChar="●"
+               PlaceholderText="printed once when the service first starts (or: rizzserver-service keys create)" />
+      <Grid x:Name="SavedPanel" ColumnDefinitions="*,Auto" IsVisible="False">
+        <TextBlock x:Name="SavedText" Classes="caption" TextWrapping="Wrap" VerticalAlignment="Center" />
+        <Button x:Name="ForgetButton" Grid.Column="1" Content="Forget saved key" Margin="8,0,0,0" Padding="10,3"
+                FontSize="12" Click="OnForget" />
+      </Grid>
+      <CheckBox x:Name="RememberBox" IsChecked="True" Margin="0,2,0,0" />
+      <TextBlock x:Name="RememberNote" Classes="caption" TextWrapping="Wrap" IsVisible="False" />
     </StackPanel>
 
     <TextBlock x:Name="ErrorText" Foreground="IndianRed" TextWrapping="Wrap" IsVisible="False" />
