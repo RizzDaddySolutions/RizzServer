@@ -114,6 +114,7 @@ public static class Commissioning
         var results = new Dictionary<TagConfig, (object? Value, TagQuality Quality)>();
         var state = ConnectionState.Stopped;
         string? stateMessage = null;
+        var finished = false;   // set before the driver is stopped: its own Stopped event must not overwrite the outcome
         var done = new TaskCompletionSource();
 
         IDriver driver;
@@ -124,8 +125,8 @@ public static class Commissioning
         {
             if (state == ConnectionState.Connected && config.Tags.All(t => results.ContainsKey(t))) done.TrySetResult();
         }
-        driver.TagUpdated += (tag, value, quality) => { lock (results) { results[tag] = (value, quality); Check(); } };
-        driver.StateChanged += (s, m) => { lock (results) { state = s; if (m is not null) stateMessage = m; Check(); } };
+        driver.TagUpdated += (tag, value, quality) => { lock (results) { if (finished) return; results[tag] = (value, quality); Check(); } };
+        driver.StateChanged += (s, m) => { lock (results) { if (finished) return; state = s; if (m is not null) stateMessage = m; Check(); } };
 
         try
         {
@@ -137,6 +138,7 @@ public static class Commissioning
         }
         finally
         {
+            lock (results) finished = true;
             try { await driver.StopAsync(); await driver.DisposeAsync(); } catch { /* best effort */ }
         }
 
