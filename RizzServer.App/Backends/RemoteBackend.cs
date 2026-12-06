@@ -102,6 +102,25 @@ public sealed class RemoteBackend : IGatewayBackend
     public async Task<IReadOnlyList<OutputStatus>> GetOutputStatusAsync() => await _client.GetOutputStatusAsync();
     public async Task<IReadOnlyList<Finding>> GetSecurityReportAsync() => await _client.GetSecurityReportAsync();
 
+    /// <summary>Browses from the service, so the remote server is reached from where the channel runs. Masked passwords are filled in by the service.</summary>
+    public async Task<OpcUaBrowseResult> BrowseOpcUaAsync(ChannelConfig channel, string? nodeId)
+    {
+        try
+        {
+            return await _client.BrowseOpcUaAsync(new OpcUaBrowseRequest(channel.Name, new Dictionary<string, string>(channel.Settings), nodeId));
+        }
+        catch (ServiceApiException ex) when (ex.Status is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest
+                                              && ex.Message.Contains("hannel", StringComparison.Ordinal))
+        {
+            // A channel that isn't saved to the service yet (or saved with another driver): browse with the settings alone.
+            return await _client.BrowseOpcUaAsync(new OpcUaBrowseRequest(null, new Dictionary<string, string>(channel.Settings), nodeId));
+        }
+    }
+
+    public async Task<IReadOnlyList<OpcUaCertificate>> GetOpcUaCertificatesAsync() => await _client.GetOpcUaCertificatesAsync();
+    public async Task TrustOpcUaCertificateAsync(string thumbprint) => await _client.TrustOpcUaCertificateAsync(thumbprint);
+    public Task RemoveOpcUaCertificateAsync(string thumbprint) => _client.RemoveOpcUaCertificateAsync(thumbprint);
+
     // ---- project mirror ----
 
     /// <summary>True when the local copy differs from what the service has.</summary>

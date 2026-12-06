@@ -10,6 +10,7 @@ Everything that makes up an installation is in its data folder. Back up the whol
 | `secret.key` | Key that encrypts the passwords in `config.json` | Driver and output passwords must be entered again |
 | `service.json` | API addresses, key hashes, certificate settings (service only) | Keys must be created again |
 | `pki/` | OPC UA application certificate and trusted client certificates | Clients must trust the server again |
+| `pki-client/` | Certificate of the OPC UA client and the trusted server certificates of OPC UA client channels | Remote OPC UA servers must trust RizzServer's client again, and their certificates must be trusted again |
 | `service-cert.pfx` | Self-signed HTTPS certificate (service only) | Engineering computers must trust a new one |
 | `audit.log` | Tamper-evident audit trail | History of changes |
 | `plugins/` | Driver plugins installed in the data folder | Plugins must be installed again |

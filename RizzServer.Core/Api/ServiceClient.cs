@@ -90,6 +90,19 @@ public sealed class ServiceClient : IDisposable
 
     public Task<List<Finding>> GetSecurityReportAsync(CancellationToken ct = default) => GetAsync<List<Finding>>("api/v1/security/report", ct);
 
+    // ---- OPC UA client channels ----
+    public Task<OpcUaBrowseResult> BrowseOpcUaAsync(OpcUaBrowseRequest request, CancellationToken ct = default) =>
+        Send<OpcUaBrowseResult>(HttpMethod.Post, "api/v1/commissioning/opcua-browse", JsonContent.Create(request, options: Json), ct);
+
+    public Task<List<OpcUaCertificate>> GetOpcUaCertificatesAsync(CancellationToken ct = default) =>
+        GetAsync<List<OpcUaCertificate>>("api/v1/opcua-client/certificates", ct);
+
+    public Task<List<OpcUaCertificate>> TrustOpcUaCertificateAsync(string thumbprint, CancellationToken ct = default) =>
+        Send<List<OpcUaCertificate>>(HttpMethod.Post, $"api/v1/opcua-client/certificates/{Uri.EscapeDataString(thumbprint)}/trust", null, ct);
+
+    public async Task RemoveOpcUaCertificateAsync(string thumbprint, CancellationToken ct = default) =>
+        await SendNoContent(HttpMethod.Delete, $"api/v1/opcua-client/certificates/{Uri.EscapeDataString(thumbprint)}", ct);
+
     // ---- live data ----
     public Task<List<TagBody>> GetTagsAsync(CancellationToken ct = default) => GetAsync<List<TagBody>>("api/v1/tags", ct);
 
@@ -142,6 +155,13 @@ public sealed class ServiceClient : IDisposable
         {
             throw new ServiceApiException(response.StatusCode, "The service answered with something that is not RizzServer's API.", inner: ex);
         }
+    }
+
+    private async Task SendNoContent(HttpMethod method, string url, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        using var response = await SendRaw(_http, request, HttpCompletionOption.ResponseContentRead, ct);
+        await EnsureSuccess(response);
     }
 
     private static async Task<HttpResponseMessage> SendRaw(HttpClient client, HttpRequestMessage request, HttpCompletionOption option, CancellationToken ct)

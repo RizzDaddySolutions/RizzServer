@@ -93,6 +93,9 @@ public static class ConfigValidator
             else if (info.Source == "missing") errors.Add($"{where}: the plugin '{channel.PluginId}' is not installed.");
         }
         ValidateSettings(channel.Settings, info.ChannelSettings, where, errors);
+        if (channel.DriverType == DriverType.OpcUa && channel.Settings.TryGetValue("EndpointUrl", out var url)
+            && (!Uri.TryCreate(url.Trim(), UriKind.Absolute, out var endpoint) || endpoint.Scheme != "opc.tcp"))
+            errors.Add($"{where}: the endpoint URL must look like opc.tcp://host:4840.");
 
         if (info.MaxDevices > 0 && channel.Devices.Count > info.MaxDevices)
             errors.Add($"{where}: the {info.DisplayName} driver allows {info.MaxDevices} device(s) per channel.");

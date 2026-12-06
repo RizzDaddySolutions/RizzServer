@@ -36,17 +36,18 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:DriverStep">
-      <ListBox ItemsSource="{Binding Drivers}" SelectedItem="{Binding Selected}" Height="290">
-        <ListBox.ItemTemplate>
-          <DataTemplate>
-            <StackPanel Margin="2,4" Spacing="2">
-              <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
-              <TextBlock Text="{Binding AddressHint}" Foreground="{DynamicResource MutedBrush}" FontSize="11"
-                         TextWrapping="Wrap" MaxHeight="30" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
-          </DataTemplate>
-        </ListBox.ItemTemplate>
-      </ListBox>
+      <!-- One line per driver so every driver fits without scrolling; the selected driver's address format is shown below. -->
+      <StackPanel Spacing="8">
+        <ListBox ItemsSource="{Binding Drivers}" SelectedItem="{Binding Selected}">
+          <ListBox.ItemTemplate>
+            <DataTemplate>
+              <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Margin="2,1" />
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+        <TextBlock Text="Tag address format" FontWeight="SemiBold" />
+        <TextBlock Text="{Binding Selected.AddressHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+      </StackPanel>
     </DataTemplate>
 
     <DataTemplate DataType="vm:ChannelSettingsStep">

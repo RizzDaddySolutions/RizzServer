@@ -45,6 +45,19 @@ public static class SecurityReport
                 f.Add(new("High", "AllowInsecureRemote is on", "Plain HTTP is allowed on a non-loopback address.", "Turn it off and use HTTPS."));
         }
 
+        foreach (var c in config.Channels.Where(c => c.Enabled && c.DriverType == DriverType.OpcUa))
+        {
+            string Get(string key, string fallback = "") => c.Settings.TryGetValue(key, out var v) && v.Length > 0 ? v : fallback;
+            var host = Uri.TryCreate(Get("EndpointUrl"), UriKind.Absolute, out var u) ? u.Host : "";
+            var local = host is "localhost" or "127.0.0.1" or "::1" or "[::1]";
+            if (Get("AutoAcceptCertificates").Equals("True", StringComparison.OrdinalIgnoreCase))
+                f.Add(new("Medium", $"Channel '{c.Name}' accepts any OPC UA server certificate", "Another machine could pose as the server and feed false values.", "Set Auto-accept server certificate to False and trust the server's certificate under Tools > OPC UA Client Certificates."));
+            if (!local && Get("Security", "None").Equals("None", StringComparison.OrdinalIgnoreCase))
+                f.Add(new(Get("Username").Length > 0 ? "High" : "Medium", $"Channel '{c.Name}' talks to its OPC UA server without encryption",
+                    Get("Username").Length > 0 ? "Values and the user's password cross the network in clear text." : "Values cross the network in clear text and can be altered.",
+                    "Set the security mode to SignAndEncrypt (or Secure)."));
+        }
+
         foreach (var n in config.Northbound.Where(n => n.Enabled))
         {
             if (n.Kind == NorthboundKind.Mqtt && !n.SettingBool("UseTls") && n.Setting("Host") is not ("localhost" or "127.0.0.1"))

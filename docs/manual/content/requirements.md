@@ -55,6 +55,7 @@ Disk use grows only with the event log and the audit log in the data folder.
 | Port | Protocol | Direction | Used for | Default exposure |
 |---|---|---|---|---|
 | 4840/tcp | OPC UA (`opc.tcp`) | Inbound | OPC UA clients (SCADA, historians, MES) | All interfaces |
+| 4840/tcp (or the server's port) | OPC UA (`opc.tcp`) | Outbound | OPC UA servers read by OPC UA client channels | n/a |
 | 5080/tcp | HTTP or HTTPS | Inbound | REST API of the service; the desktop app's **Connect to Service** | Loopback only (`127.0.0.1`) |
 | 502/tcp | Modbus TCP | Outbound | Modbus devices | n/a |
 | 1883/8883 tcp | MQTT / MQTT over TLS | Outbound | MQTT brokers (drivers and northbound outputs) | n/a |
