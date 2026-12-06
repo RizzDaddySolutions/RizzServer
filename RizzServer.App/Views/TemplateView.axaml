@@ -30,14 +30,14 @@
         <Grid ColumnDefinitions="220,*">
           <Border Classes="prop-label"><TextBlock Text="Parameters (name=default, one per line)" TextWrapping="Wrap" /></Border>
           <Border Grid.Column="1" Classes="prop-value">
-            <TextBox Text="{Binding ParametersText}" AcceptsReturn="True" MinHeight="60" FontFamily="Consolas,Menlo,monospace" />
+            <TextBox Text="{Binding ParametersText}" AcceptsReturn="True" MinHeight="60" />
           </Border>
         </Grid>
         <Grid ColumnDefinitions="220,*">
           <Border Classes="prop-label"><TextBlock Text="Device settings (key=value, may use {parameters})" TextWrapping="Wrap" /></Border>
           <Border Grid.Column="1" Classes="prop-value">
             <StackPanel>
-              <TextBox Text="{Binding SettingsText}" AcceptsReturn="True" MinHeight="60" FontFamily="Consolas,Menlo,monospace" />
+              <TextBox Text="{Binding SettingsText}" AcceptsReturn="True" MinHeight="60" />
               <TextBlock Text="{Binding DeviceSettingKeys, StringFormat='Keys: {0}'}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
             </StackPanel>
           </Border>

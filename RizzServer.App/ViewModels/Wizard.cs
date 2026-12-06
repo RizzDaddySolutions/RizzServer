@@ -79,6 +79,9 @@ public sealed partial class ChannelSettingsStep : WizardStep
     public ObservableCollection<SettingItem> Settings { get; } = new();
     [ObservableProperty] private string _portsHint = "";
 
+    /// <summary>Test Connection with these settings (and the device defaults) before the channel exists.</summary>
+    public WizardConnectionTest Test => Wizard.ConnectionTest;
+
     public override bool IsSkipped => !DriverCatalog.For(Wizard.Channel).ChannelSettings.Any();
 
     public override void OnEnter()
@@ -174,7 +177,55 @@ public sealed partial class SummaryStep : WizardStep
 
     [ObservableProperty] private string _text = "";
 
+    /// <summary>Test Connection with everything entered so far, device settings included.</summary>
+    public WizardConnectionTest Test => Wizard.ConnectionTest;
+
     public override void OnEnter() => Text = Wizard.BuildSummary();
+}
+
+/// <summary>Test Connection inside the wizard: connects with the draft channel's settings, without adding it to the project.</summary>
+public sealed partial class WizardConnectionTest : ObservableObject
+{
+    private readonly WizardViewModel _wizard;
+
+    public WizardConnectionTest(WizardViewModel wizard) => _wizard = wizard;
+
+    [ObservableProperty] private string _result = "";
+    [ObservableProperty] private bool _succeeded;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(RunCommand))]
+    private bool _isTesting;
+
+    public bool HasResult => Result.Length > 0;
+    partial void OnResultChanged(string value) => OnPropertyChanged(nameof(HasResult));
+
+    private bool CanRun() => !IsTesting;
+
+    [RelayCommand(CanExecute = nameof(CanRun))]
+    private async Task RunAsync()
+    {
+        IsTesting = true;
+        Succeeded = false;
+        Result = "Connecting…";
+        try
+        {
+            var (channel, device) = _wizard.Draft();
+            var r = await AppState.Instance.Backend.TestChannelAsync(channel, device);
+            Succeeded = r.Connected;
+            Result = (r.Connected ? "✔ " : "✘ ") + r.Message + (r.ElapsedMs > 0 ? $" ({r.ElapsedMs} ms)" : "");
+        }
+        catch (Exception ex)
+        {
+            Result = "✘ " + (ex is RizzServer.Core.Api.ServiceApiException api ? api.FullMessage : ex.Message);
+        }
+        finally { IsTesting = false; }
+    }
+
+    internal void Reset()
+    {
+        if (!IsTesting) Result = "";
+    }
 }
 
 /// <summary>
@@ -197,6 +248,7 @@ public sealed partial class WizardViewModel : ObservableObject
         _channelName = new ChannelNameStep(this);
         _deviceName = new DeviceNameStep(this);
         _timing = new TimingStep(this);
+        ConnectionTest = new WizardConnectionTest(this);
         var steps = new List<WizardStep>();
         if (mode == WizardMode.NewChannel)
             steps.AddRange([_channelName, new DriverStep(this), new ChannelSettingsStep(this)]);
@@ -219,6 +271,7 @@ public sealed partial class WizardViewModel : ObservableObject
     public ChannelConfig Channel { get; }
     public DeviceConfig Device { get; }
     public IReadOnlyList<WizardStep> Steps { get; }
+    public WizardConnectionTest ConnectionTest { get; }
 
     /// <summary>Incremented whenever the selected driver changes.</summary>
     internal int DriverVersion { get; private set; }
@@ -284,6 +337,7 @@ public sealed partial class WizardViewModel : ObservableObject
     partial void OnCurrentChanged(WizardStep value)
     {
         Error = "";
+        ConnectionTest.Reset();
         RefreshNav();
     }
 
@@ -343,21 +397,34 @@ public sealed partial class WizardViewModel : ObservableObject
         return (Channel, Device);
     }
 
+    /// <summary>Copies of the channel and device as entered so far, for a connection test (nothing joins the project).</summary>
+    internal (ChannelConfig Channel, DeviceConfig Device) Draft()
+    {
+        var channel = ConfigStore.Clone(Channel);
+        channel.Devices.Clear();
+        if (Mode == WizardMode.NewChannel) channel.Name = _channelName.Name.Trim();
+        var device = ConfigStore.Clone(Device);
+        device.Tags.Clear();
+        device.Name = _deviceName.Name.Trim();
+        if (int.TryParse(_timing.ScanRate, out var ms)) device.ScanRateMs = ms;
+        return (channel, device);
+    }
+
     internal string BuildSummary()
     {
         var info = DriverCatalog.For(Channel);
         var lines = new List<string>();
         if (Mode == WizardMode.NewChannel)
         {
-            lines.Add($"Channel:  {_channelName.Name.Trim()}");
-            lines.Add($"Driver:   {info.DisplayName}");
+            lines.Add($"Channel: {_channelName.Name.Trim()}");
+            lines.Add($"Driver: {info.DisplayName}");
             foreach (var d in info.ChannelSettings.Where(d => !d.Secret))
                 lines.Add($"   {d.Label}: {Channel.Settings.GetValueOrDefault(d.Key, d.Default)}");
             lines.Add("");
         }
-        else lines.Add($"Channel:  {Channel.Name} ({info.DisplayName})");
+        else lines.Add($"Channel: {Channel.Name} ({info.DisplayName})");
 
-        lines.Add($"Device:   {_deviceName.Name.Trim()}");
+        lines.Add($"Device: {_deviceName.Name.Trim()}");
         foreach (var d in info.DeviceSettings)
             lines.Add($"   {d.Label}: {Device.Settings.GetValueOrDefault(d.Key, d.Default)}");
         lines.Add($"   Scan rate: {_timing.ScanRate} ms");

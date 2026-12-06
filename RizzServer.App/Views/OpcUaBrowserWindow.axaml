@@ -1,9 +1,10 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:RizzServer.App.ViewModels"
+        xmlns:local="using:RizzServer.App"
         x:Class="RizzServer.App.Views.OpcUaBrowserWindow"
         Icon="/Assets/icon.ico"
-        Title="{Binding Title}" Width="720" Height="600" MinWidth="520" MinHeight="400"
+        Title="{Binding Title}" Width="980" Height="640" MinWidth="680" MinHeight="420"
         CanResize="True" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
 
   <Window.KeyBindings>
@@ -11,36 +12,37 @@
   </Window.KeyBindings>
 
   <DockPanel>
-    <Border DockPanel.Dock="Top" Classes="section" Padding="16,10">
+    <!-- Header: where we are browsing -->
+    <Border DockPanel.Dock="Top" Classes="section" Padding="12,6">
       <Grid ColumnDefinitions="*,Auto">
-        <StackPanel Spacing="2">
-          <TextBlock Text="Pick variables to add as tags" />
-          <TextBlock Text="{Binding Endpoint}" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+          <TextBlock Text="Server" />
+          <TextBlock Text="{Binding Endpoint}" FontWeight="Normal" />
         </StackPanel>
-        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-          <Button Classes="tool" Command="{Binding CheckAllInFolderCommand}" ToolTip.Tip="Tick every variable directly in the selected folder">
-            <TextBlock Text="Tick All in Folder" />
-          </Button>
-          <Button Classes="tool" Command="{Binding RefreshCommand}" ToolTip.Tip="Connect again and reload the tree">
-            <TextBlock Text="Refresh" />
-          </Button>
-        </StackPanel>
-      </Grid>
-    </Border>
-
-    <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
-            BorderThickness="0,1,0,0" Padding="16,10">
-      <Grid ColumnDefinitions="*,Auto,Auto">
-        <TextBlock Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
-        <Button Grid.Column="1" Classes="accent" Command="{Binding AddCommand}" MinWidth="120" Margin="0,0,6,0"
-                HorizontalContentAlignment="Center" IsDefault="True">
-          <TextBlock Text="{Binding CheckedCount, StringFormat='Add {0} Tag(s)'}" />
+        <Button Grid.Column="1" Classes="tool" Command="{Binding RefreshCommand}" ToolTip.Tip="Connect again and reload the tree">
+          <TextBlock Text="Refresh" />
         </Button>
-        <Button Grid.Column="2" Content="Cancel" Command="{Binding CancelCommand}" MinWidth="84" HorizontalContentAlignment="Center" />
       </Grid>
     </Border>
 
-    <Border DockPanel.Dock="Top" IsVisible="{Binding HasUntrusted}" Margin="16,10,16,0" Padding="12,10" CornerRadius="4"
+    <!-- Status bar + buttons -->
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0" Padding="12,8">
+      <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+        <ProgressBar IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="60" MinWidth="0" Height="4"
+                     VerticalAlignment="Center" Margin="0,0,8,0" />
+        <TextBlock Grid.Column="1" Text="{Binding Status}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,12,0" />
+        <Button Grid.Column="2" Content="Stop" Command="{Binding StopCommand}" IsVisible="{Binding IsWalking}"
+                MinWidth="72" Margin="0,0,6,0" HorizontalContentAlignment="Center"
+                ToolTip.Tip="Stop looking for variables; the ones found so far stay picked" />
+        <Button Grid.Column="3" Classes="accent" Command="{Binding AddCommand}" MinWidth="110" Margin="0,0,6,0"
+                HorizontalContentAlignment="Center" IsDefault="True" Content="{Binding AddText}"
+                ToolTip.Tip="Add the picked variables to the device as tags" />
+        <Button Grid.Column="4" Content="Cancel" Command="{Binding CancelCommand}" MinWidth="72" HorizontalContentAlignment="Center" />
+      </Grid>
+    </Border>
+
+    <Border DockPanel.Dock="Top" IsVisible="{Binding HasUntrusted}" Margin="12,8,12,0" Padding="10,8" CornerRadius="4"
             BorderThickness="1" BorderBrush="{DynamicResource AccentBrush}">
       <Grid ColumnDefinitions="*,Auto">
         <TextBlock Text="{Binding UntrustedText}" TextWrapping="Wrap" />
@@ -50,26 +52,118 @@
       </Grid>
     </Border>
 
-    <TextBlock DockPanel.Dock="Top" Margin="16,8,16,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
+    <TextBlock DockPanel.Dock="Top" Margin="12,6,12,0" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                IsVisible="{Binding !App.IsEditable}"
-               Text="Stop the runtime to add tags. You can still browse." />
+               Text="Stop the runtime to add tags. You can still browse and pick." />
 
-    <TreeView ItemsSource="{Binding Roots}" SelectedItem="{Binding Selected}" Margin="16,10">
-      <TreeView.Styles>
-        <Style Selector="TreeViewItem" x:DataType="vm:OpcUaBrowseItem">
-          <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-        </Style>
-      </TreeView.Styles>
-      <TreeView.ItemTemplate>
-        <TreeDataTemplate ItemsSource="{Binding Children}">
-          <StackPanel Orientation="Horizontal" Spacing="6">
-            <CheckBox IsChecked="{Binding IsChecked}" IsVisible="{Binding IsVariable}" MinWidth="0" Padding="0" />
-            <TextBlock Text="{Binding Icon}" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
-            <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" FontSize="11" VerticalAlignment="Center" />
-          </StackPanel>
-        </TreeDataTemplate>
-      </TreeView.ItemTemplate>
-    </TreeView>
+    <Grid x:Name="Panes" ColumnDefinitions="5*,4,6*">
+      <!-- Left: address space + attributes of the selected node -->
+      <Grid x:Name="LeftPane" RowDefinitions="Auto,*,4,Auto">
+        <Border Classes="section">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Text="Address Space" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="tool" Padding="6,1" Command="{Binding AddAllBelowCommand}"
+                    ToolTip.Tip="Pick every variable in the selected folder and all its sub-folders">
+              <TextBlock Text="Add All Below" />
+            </Button>
+            <Button Grid.Column="2" Classes="tool" Padding="6,1" Command="{Binding RemoveAllBelowCommand}"
+                    ToolTip.Tip="Take the selected variable, or every variable below the selected folder, off the list">
+              <TextBlock Text="Remove All Below" />
+            </Button>
+          </Grid>
+        </Border>
+
+        <TreeView Grid.Row="1" ItemsSource="{Binding Roots}" SelectedItem="{Binding Selected}"
+                  Background="{DynamicResource PanelBrush}" local:ContextMenuBehavior.SelectOnRightClick="True">
+          <TreeView.Styles>
+            <Style Selector="TreeViewItem" x:DataType="vm:OpcUaBrowseItem">
+              <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
+            </Style>
+          </TreeView.Styles>
+          <TreeView.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Add All Variables Below" Command="{Binding AddAllBelowCommand}" />
+              <MenuItem Header="Remove All Below" Command="{Binding RemoveAllBelowCommand}" />
+            </ContextMenu>
+          </TreeView.ContextMenu>
+          <TreeView.ItemTemplate>
+            <TreeDataTemplate ItemsSource="{Binding Children}">
+              <StackPanel Orientation="Horizontal" Spacing="5" Background="Transparent">
+                <Panel Width="15">
+                  <CheckBox Theme="{StaticResource CompactCheckBox}" IsChecked="{Binding IsChecked, Mode=TwoWay}"
+                            IsVisible="{Binding IsCheckable}" />
+                </Panel>
+                <Path Data="{Binding Icon}" Width="13" Height="13" Stretch="Uniform" Fill="{DynamicResource TreeIconFillBrush}"
+                      Stroke="{DynamicResource TreeIconStrokeBrush}" StrokeThickness="1" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding DisplayName}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding Detail}" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" />
+              </StackPanel>
+            </TreeDataTemplate>
+          </TreeView.ItemTemplate>
+        </TreeView>
+
+        <GridSplitter Grid.Row="2" Height="4" HorizontalAlignment="Stretch" Background="{DynamicResource ChromeBrush}" />
+
+        <!-- Attributes of the selected node -->
+        <StackPanel Grid.Row="3" IsVisible="{Binding HasSelected}">
+          <Border Classes="section"><TextBlock Text="Attributes" /></Border>
+          <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+            <Border Classes="prop-label"><TextBlock Text="NodeId" /></Border>
+            <Border Grid.Column="1" Classes="prop-value">
+              <SelectableTextBlock Text="{Binding Selected.Node.NodeId}" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+            </Border>
+            <Border Grid.Row="1" Classes="prop-label"><TextBlock Text="Node class" /></Border>
+            <Border Grid.Row="1" Grid.Column="1" Classes="prop-value">
+              <TextBlock Text="{Binding Selected.Node.NodeClass}" VerticalAlignment="Center" Margin="8,0" />
+            </Border>
+            <Border Grid.Row="2" Classes="prop-label"><TextBlock Text="Data type" /></Border>
+            <Border Grid.Row="2" Grid.Column="1" Classes="prop-value">
+              <TextBlock Text="{Binding Selected.Node.ServerDataType}" VerticalAlignment="Center" Margin="8,0" />
+            </Border>
+            <Border Grid.Row="3" Classes="prop-label"><TextBlock Text="Access" /></Border>
+            <Border Grid.Row="3" Grid.Column="1" Classes="prop-value">
+              <TextBlock Text="{Binding Selected.AccessText}" VerticalAlignment="Center" Margin="8,0" />
+            </Border>
+            <Border Grid.Row="4" Classes="prop-label"><TextBlock Text="Description" /></Border>
+            <Border Grid.Row="4" Grid.Column="1" Classes="prop-value">
+              <TextBlock Text="{Binding Selected.Node.Description}" VerticalAlignment="Center" Margin="8,0" TextTrimming="CharacterEllipsis" />
+            </Border>
+          </Grid>
+        </StackPanel>
+      </Grid>
+
+      <GridSplitter x:Name="PaneSplitter" Grid.Column="1" Width="4" Background="{DynamicResource ChromeBrush}" />
+
+      <!-- Right: the picked variables, with editable tag names -->
+      <Grid x:Name="RightPane" Grid.Column="2" RowDefinitions="Auto,*">
+        <Border Classes="section">
+          <Grid ColumnDefinitions="*,Auto,Auto">
+            <TextBlock Text="{Binding TagsHeader}" VerticalAlignment="Center" />
+            <Button Grid.Column="1" Classes="tool" Padding="6,1" Command="{Binding RemoveCommand}" ToolTip.Tip="Take the selected row off the list (Delete)">
+              <TextBlock Text="Remove" />
+            </Button>
+            <Button Grid.Column="2" Classes="tool" Padding="6,1" Command="{Binding ClearCommand}" ToolTip.Tip="Empty the list">
+              <TextBlock Text="Clear" />
+            </Button>
+          </Grid>
+        </Border>
+        <DataGrid x:Name="TagGrid" Grid.Row="1" ItemsSource="{Binding Tags}" SelectedItem="{Binding SelectedTag, Mode=TwoWay}"
+                  AutoGenerateColumns="False" HeadersVisibility="Column" CanUserSortColumns="True">
+          <DataGrid.KeyBindings>
+            <KeyBinding Gesture="Delete" Command="{Binding RemoveCommand}" />
+          </DataGrid.KeyBindings>
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Tag Name" Binding="{Binding Name, Mode=TwoWay}" Width="*" MinWidth="120" />
+            <DataGridTextColumn Header="NodeId" Binding="{Binding NodeId}" Width="1.3*" MinWidth="120" IsReadOnly="True" />
+            <DataGridTextColumn Header="Data Type" Binding="{Binding DataTypeText}" Width="Auto" IsReadOnly="True" />
+            <DataGridTextColumn Header="Access" Binding="{Binding AccessText}" Width="Auto" IsReadOnly="True" />
+            <DataGridTextColumn Header="Note" Binding="{Binding Note}" Width="Auto" IsReadOnly="True" />
+          </DataGrid.Columns>
+        </DataGrid>
+        <TextBlock Grid.Row="1" IsVisible="{Binding !TagCount}" Margin="16,40,16,0" TextWrapping="Wrap" TextAlignment="Center"
+                   Foreground="{DynamicResource MutedBrush}" IsHitTestVisible="False"
+                   Text="Tick variables in the tree, or tick a folder to pick every variable below it. Tag names can be edited here before adding." />
+      </Grid>
+    </Grid>
   </DockPanel>
 </Window>

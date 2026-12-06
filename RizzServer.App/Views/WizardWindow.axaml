@@ -11,6 +11,16 @@
   </Window.KeyBindings>
 
   <Window.Resources>
+    <!-- Test Connection, on the Communication Settings and Summary pages -->
+    <DataTemplate x:Key="ConnectionTest" DataType="vm:WizardConnectionTest">
+      <StackPanel Spacing="6">
+        <Button Content="Test Connection" Command="{Binding RunCommand}" HorizontalAlignment="Left" MinWidth="120"
+                HorizontalContentAlignment="Center"
+                ToolTip.Tip="Connect with these settings now, without adding the channel to the project" />
+        <TextBlock Text="{Binding Result}" TextWrapping="Wrap" IsVisible="{Binding HasResult}" />
+      </StackPanel>
+    </DataTemplate>
+
     <!-- Shared by the two settings pages -->
     <DataTemplate x:Key="SettingRow" DataType="vm:SettingItem">
       <Grid ColumnDefinitions="220,*">
@@ -29,7 +39,7 @@
     <DataTemplate DataType="vm:ChannelNameStep">
       <StackPanel Spacing="6">
         <TextBlock Text="Channel name" />
-        <TextBox Text="{Binding Name}" Watermark="e.g. Boiler Bus" />
+        <TextBox Text="{Binding Name}" PlaceholderText="e.g. Boiler Bus" />
         <TextBlock Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
                    Text="The name is used in the OPC UA address space (Channel.Device.Tag), so it cannot contain a period." />
       </StackPanel>
@@ -53,14 +63,16 @@
     <DataTemplate DataType="vm:ChannelSettingsStep">
       <StackPanel Spacing="8">
         <ItemsControl ItemsSource="{Binding Settings}" ItemTemplate="{StaticResource SettingRow}" />
-        <TextBlock Text="{Binding PortsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" />
+        <TextBlock Text="{Binding PortsHint}" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap"
+                   IsVisible="{Binding PortsHint.Length}" />
+        <ContentControl Content="{Binding Test}" ContentTemplate="{StaticResource ConnectionTest}" Margin="0,4,0,0" />
       </StackPanel>
     </DataTemplate>
 
     <DataTemplate DataType="vm:DeviceNameStep">
       <StackPanel Spacing="6">
         <TextBlock Text="Device name" />
-        <TextBox Text="{Binding Name}" Watermark="e.g. Burner" />
+        <TextBox Text="{Binding Name}" PlaceholderText="e.g. Burner" />
       </StackPanel>
     </DataTemplate>
 
@@ -76,9 +88,12 @@
     </DataTemplate>
 
     <DataTemplate DataType="vm:SummaryStep">
-      <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="12">
-        <TextBlock Text="{Binding Text}" FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap" />
-      </Border>
+      <StackPanel Spacing="12">
+        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Padding="12">
+          <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+        </Border>
+        <ContentControl Content="{Binding Test}" ContentTemplate="{StaticResource ConnectionTest}" />
+      </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>
 
@@ -106,7 +121,7 @@
     <Border DockPanel.Dock="Top" Classes="section" Padding="16,10">
       <Grid ColumnDefinitions="*,Auto">
         <StackPanel Spacing="2">
-          <TextBlock Text="{Binding Current.Title}" FontSize="16" />
+          <TextBlock Text="{Binding Current.Title}" />
           <TextBlock Text="{Binding Heading}" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" />
         </StackPanel>
         <TextBlock Grid.Column="1" Text="{Binding StepText}" FontWeight="Normal" VerticalAlignment="Center" />

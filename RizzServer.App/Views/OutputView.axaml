@@ -36,7 +36,7 @@
       </ItemsControl>
 
       <Border Classes="section"><TextBlock Text="Status" /></Border>
-      <TextBlock Margin="8,6" Text="{Binding StatusText}" FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap" />
+      <TextBlock Margin="8,6" Text="{Binding StatusText}" TextWrapping="Wrap" />
       <TextBlock Margin="8,0,8,12" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"
                  Text="Topic templates may use {channel} {device} {tag} {path}. Tag filters use * as a wildcard on the full tag path (Plant.PLC1.Temp); separate several with ';'. Passwords are stored encrypted." />
     </StackPanel>
