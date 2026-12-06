@@ -147,7 +147,34 @@ public static class OpcUaClientSupport
     // ---- browsing ----
 
     /// <summary>Connects with the given settings and lists the children of one node (the Objects folder by default).</summary>
-    public static async Task<OpcUaBrowseResult> BrowseAsync(OpcUaClientSettings s, string? nodeId, TimeSpan timeout, CancellationToken ct = default)
+    public static Task<OpcUaBrowseResult> BrowseAsync(OpcUaClientSettings s, string? nodeId, TimeSpan timeout, CancellationToken ct = default) =>
+        BrowseCoreAsync(s, nodeId, timeout, async (session, node, token) =>
+        {
+            var nodes = await BrowseChildrenAsync(session, node, token);
+            return new OpcUaBrowseResult(true, $"{nodes.Count} node(s)", node.ToString(), nodes);
+        }, ct);
+
+    /// <summary>Default and largest number of leaf variables a recursive browse returns.</summary>
+    public const int DefaultMaxVariables = 5000, MaxMaxVariables = 20000;
+
+    /// <summary>
+    /// Connects and walks the whole subtree below one node (see <see cref="OpcUaBrowseRequest.Recursive"/>): returns every node
+    /// found with its parent; the variables with HasChildren false are the leaves to add as tags.
+    /// </summary>
+    public static Task<OpcUaBrowseResult> BrowseTreeAsync(OpcUaClientSettings s, string? nodeId, int? maxVariables, TimeSpan timeout, CancellationToken ct = default)
+    {
+        var max = Math.Clamp(maxVariables ?? DefaultMaxVariables, 1, MaxMaxVariables);
+        return BrowseCoreAsync(s, nodeId, timeout, async (session, node, token) =>
+        {
+            var (nodes, truncated) = await BrowseSubtreeAsync(session, node, max, token);
+            var leaves = nodes.Count(n => n.NodeClass == "Variable" && !n.HasChildren);
+            return new OpcUaBrowseResult(true, truncated ? $"{leaves} variable(s), stopped at the limit of {max}" : $"{leaves} variable(s)",
+                node.ToString(), nodes, Recursive: true, Truncated: truncated);
+        }, ct);
+    }
+
+    private static async Task<OpcUaBrowseResult> BrowseCoreAsync(OpcUaClientSettings s, string? nodeId, TimeSpan timeout,
+        Func<Session, NodeId, CancellationToken, Task<OpcUaBrowseResult>> work, CancellationToken ct)
     {
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         cts.CancelAfter(timeout);
@@ -166,8 +193,7 @@ public static class OpcUaClientSupport
 
             var config = await CreateConfigurationAsync(s.AutoAcceptCertificates, c => rejected = c);
             session = await OpenSessionAsync(config, s, "RizzServer Browse", cts.Token);
-            var nodes = await BrowseChildrenAsync(session, node, cts.Token);
-            return new OpcUaBrowseResult(true, $"{nodes.Count} node(s)", start, nodes);
+            return await work(session, node, cts.Token) with { NodeId = start };
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
         {
@@ -210,53 +236,117 @@ public static class OpcUaClientSupport
         // Which children have children of their own (one reference is enough to know).
         var grand = await BrowseAsync(session, ids.Select(id => Description(id, classes)).ToList(), 1, ct);
 
-        // Data type, value rank, access level and description of the variables.
-        var variables = ids.Select((id, i) => (id, i)).Where(x => children[x.i].NodeClass == NodeClass.Variable).ToList();
-        var read = new ReadValueIdCollection();
-        foreach (var (id, _) in variables)
-        {
-            read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.DataType });
-            read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.ValueRank });
-            read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.UserAccessLevel });
-            read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.Description });
-        }
-        var values = read.Count == 0 ? new DataValueCollection()
-            : (await session.ReadAsync(null, 0, TimestampsToReturn.Neither, read, ct)).Results;
-        var info = new Dictionary<int, (NodeId? Type, int Rank, byte Access, string? Description)>();
-        for (var v = 0; v < variables.Count; v++)
-        {
-            object? At(int k) => values.Count > v * 4 + k && StatusCode.IsGood(values[v * 4 + k].StatusCode) ? values[v * 4 + k].Value : null;
-            info[variables[v].i] = (At(0) as NodeId, At(1) is int rank ? rank : ValueRanks.Scalar, At(2) is byte access ? access : (byte)0,
-                (At(3) as LocalizedText)?.Text);
-        }
+        var info = await ReadVariableInfoAsync(session,
+            ids.Where((_, i) => children[i].NodeClass == NodeClass.Variable).ToList(), ct);
 
         var result = new List<OpcUaNode>(children.Count);
         for (var i = 0; i < children.Count; i++)
-        {
-            var r = children[i];
-            TagDataType? type = null;
-            string? serverType = null;
-            var writable = false;
-            string? description = null;
-            if (info.TryGetValue(i, out var v))
-            {
-                serverType = TypeName(v.Type) + (v.Rank >= ValueRanks.OneDimension ? "[]" : "");
-                type = v.Rank >= ValueRanks.OneDimension ? TagDataType.String : MapType(v.Type);
-                writable = (v.Access & AccessLevels.CurrentWrite) != 0;
-                description = string.IsNullOrWhiteSpace(v.Description) ? null : v.Description;
-            }
-            result.Add(new OpcUaNode(
-                ids[i].ToString(), r.DisplayName?.Text ?? r.BrowseName.Name, r.BrowseName.Name, r.NodeClass.ToString(),
-                grand[i].Count > 0, type, serverType, writable, description));
-        }
+            result.Add(ToNode(ids[i], children[i], grand[i].Count > 0, info.GetValueOrDefault(ids[i]), null));
         return [.. result.OrderBy(n => n.NodeClass == "Variable").ThenBy(n => n.DisplayName, StringComparer.CurrentCultureIgnoreCase)];
     }
 
-    private static BrowseDescription Description(NodeId node, uint classes) => new()
+    private sealed record VariableInfo(NodeId? Type, int Rank, byte Access, string? Description);
+
+    private static OpcUaNode ToNode(NodeId id, ReferenceDescription r, bool hasChildren, VariableInfo? v, string? parent)
+    {
+        TagDataType? type = null;
+        string? serverType = null;
+        var writable = false;
+        string? description = null;
+        if (v is not null)
+        {
+            serverType = TypeName(v.Type) + (v.Rank >= ValueRanks.OneDimension ? "[]" : "");
+            type = v.Rank >= ValueRanks.OneDimension ? TagDataType.String : MapType(v.Type);
+            writable = (v.Access & AccessLevels.CurrentWrite) != 0;
+            description = string.IsNullOrWhiteSpace(v.Description) ? null : v.Description;
+        }
+        return new OpcUaNode(id.ToString(), r.DisplayName?.Text ?? r.BrowseName.Name, r.BrowseName.Name, r.NodeClass.ToString(),
+            hasChildren, type, serverType, writable, description, parent);
+    }
+
+    /// <summary>Data type, value rank, access level and description of variables, read in batches.</summary>
+    private static async Task<Dictionary<NodeId, VariableInfo>> ReadVariableInfoAsync(Session session, List<NodeId> variables, CancellationToken ct)
+    {
+        var info = new Dictionary<NodeId, VariableInfo>();
+        foreach (var batch in variables.Chunk(250))
+        {
+            var read = new ReadValueIdCollection();
+            foreach (var id in batch)
+            {
+                read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.DataType });
+                read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.ValueRank });
+                read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.UserAccessLevel });
+                read.Add(new ReadValueId { NodeId = id, AttributeId = Attributes.Description });
+            }
+            var values = (await session.ReadAsync(null, 0, TimestampsToReturn.Neither, read, ct)).Results;
+            for (var v = 0; v < batch.Length; v++)
+            {
+                object? At(int k) => values.Count > v * 4 + k && StatusCode.IsGood(values[v * 4 + k].StatusCode) ? values[v * 4 + k].Value : null;
+                info[batch[v]] = new VariableInfo(At(0) as NodeId, At(1) is int rank ? rank : ValueRanks.Scalar,
+                    At(2) is byte access ? access : (byte)0, (At(3) as LocalizedText)?.Text);
+            }
+        }
+        return info;
+    }
+
+    /// <summary>Upper bound on nodes visited by one recursive browse, whatever the variable limit.</summary>
+    private const int MaxVisited = 100_000;
+
+    /// <summary>
+    /// Breadth-first walk below <paramref name="start"/>. Objects and folders are walked through their hierarchical references;
+    /// variables only through HasComponent (structure members), so properties such as EURange are left out. A variable without
+    /// members is a leaf (HasChildren false); one with members is returned with HasChildren true and its members below it.
+    /// </summary>
+    private static async Task<(List<OpcUaNode> Nodes, bool Truncated)> BrowseSubtreeAsync(Session session, NodeId start, int maxVariables, CancellationToken ct)
+    {
+        const uint objectsAndVariables = (uint)(NodeClass.Object | NodeClass.Variable);
+        var visited = new HashSet<NodeId> { start };
+        var found = new List<(NodeId Id, ReferenceDescription Ref, string Parent)>();
+        var memberCount = new Dictionary<NodeId, int>();
+        var frontier = new List<(NodeId Id, bool IsVariable)> { (start, false) };
+        var leaves = 0;
+        var truncated = false;
+
+        while (frontier.Count > 0 && !truncated)
+        {
+            var descriptions = frontier.Select(f => f.IsVariable
+                ? Description(f.Id, (uint)NodeClass.Variable, ReferenceTypeIds.HasComponent)
+                : Description(f.Id, objectsAndVariables)).ToList();
+            var references = await BrowseAsync(session, descriptions, 0, ct);
+            var next = new List<(NodeId, bool)>();
+            for (var i = 0; i < frontier.Count && !truncated; i++)
+            {
+                var (parent, parentIsVariable) = frontier[i];
+                var count = 0;
+                foreach (var r in references[i])
+                {
+                    if (r.NodeId.ServerIndex != 0) continue;
+                    var id = ExpandedNodeId.ToNodeId(r.NodeId, session.NamespaceUris);
+                    if (id is null || id == ObjectIds.Server || !visited.Add(id)) continue;
+                    if (visited.Count > MaxVisited || (r.NodeClass == NodeClass.Variable && leaves >= maxVariables)) { truncated = true; break; }
+                    if (r.NodeClass == NodeClass.Variable) leaves++;
+                    count++;
+                    found.Add((id, r, parent.ToString()));
+                    next.Add((id, r.NodeClass == NodeClass.Variable));
+                }
+                memberCount[parent] = count;
+            }
+            frontier = next;
+        }
+
+        // A structured variable has members: it is not a leaf itself. (Variables not reached before a truncation count as leaves.)
+        var withMembers = memberCount.Where(m => m.Value > 0).Select(m => m.Key).ToHashSet();
+        var variables = found.Where(f => f.Ref.NodeClass == NodeClass.Variable).Select(f => f.Id).ToList();
+        var info = await ReadVariableInfoAsync(session, variables, ct);
+        var nodes = found.Select(f => ToNode(f.Id, f.Ref, withMembers.Contains(f.Id), info.GetValueOrDefault(f.Id), f.Parent)).ToList();
+        return (nodes, truncated);
+    }
+
+    private static BrowseDescription Description(NodeId node, uint classes, NodeId? referenceType = null) => new()
     {
         NodeId = node,
         BrowseDirection = BrowseDirection.Forward,
-        ReferenceTypeId = ReferenceTypeIds.HierarchicalReferences,
+        ReferenceTypeId = referenceType ?? ReferenceTypeIds.HierarchicalReferences,
         IncludeSubtypes = true,
         NodeClassMask = classes,
         ResultMask = (uint)BrowseResultMask.All,

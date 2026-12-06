@@ -89,6 +89,10 @@ public sealed class ServiceClient : IDisposable
     public Task<DeviceTest> TestDeviceAsync(string channel, string device, CancellationToken ct = default) =>
         Send<DeviceTest>(HttpMethod.Post, "api/v1/commissioning/test", JsonContent.Create(new { channel, device, timeoutMs = 8000 }, options: Json), ct);
 
+    /// <summary>Tests a channel that isn't saved on the service. Services older than this endpoint answer 404.</summary>
+    public Task<DeviceTest> TestChannelAsync(ChannelConfig channel, DeviceConfig? device, CancellationToken ct = default) =>
+        Send<DeviceTest>(HttpMethod.Post, "api/v1/commissioning/test-channel", JsonContent.Create(new { channel, device, timeoutMs = 8000 }, options: Json), ct);
+
     public Task<List<OutputStatus>> GetOutputStatusAsync(CancellationToken ct = default) => GetAsync<List<OutputStatus>>("api/v1/outputs/status", ct);
 
     public Task<List<Finding>> GetSecurityReportAsync(CancellationToken ct = default) => GetAsync<List<Finding>>("api/v1/security/report", ct);

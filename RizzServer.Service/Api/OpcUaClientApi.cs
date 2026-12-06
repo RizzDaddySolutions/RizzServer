@@ -33,9 +33,11 @@ public static class OpcUaClientApi
             if (!settings.ContainsKey("EndpointUrl")) return Json(400, new ErrorBody("Give a channel or an EndpointUrl setting."));
 
             var resolved = OpcUaClientSettings.From(SecretStore.ExpandReferences(settings));
-            return Results.Ok(await OpcUaClientSupport.BrowseAsync(resolved, body.NodeId, TimeSpan.FromSeconds(20), ct));
+            return Results.Ok(body.Recursive
+                ? await OpcUaClientSupport.BrowseTreeAsync(resolved, body.NodeId, body.MaxVariables, TimeSpan.FromSeconds(120), ct)
+                : await OpcUaClientSupport.BrowseAsync(resolved, body.NodeId, TimeSpan.FromSeconds(20), ct));
         })
-         .WithSummary("List the children of a node on a remote OPC UA server (the Objects folder when NodeId is empty), with each variable's NodeId, data type and access. Uses a channel's stored settings, Settings overrides, or both.");
+         .WithSummary("List the children of a node on a remote OPC UA server (the Objects folder when NodeId is empty), with each variable's NodeId, data type and access. Uses a channel's stored settings, Settings overrides, or both. With Recursive, walks the whole subtree below the node instead (up to MaxVariables leaf variables) and gives each node's ParentNodeId.");
 
         g.MapGet("/opcua-client/certificates", () => Results.Ok(OpcUaClientSupport.ListCertificates()))
          .WithSummary("Server certificates seen by OPC UA client channels: Trusted ones, and Rejected ones waiting for a decision.");

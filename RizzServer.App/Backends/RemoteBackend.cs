@@ -99,6 +99,16 @@ public sealed class RemoteBackend : IGatewayBackend
     public async Task<IReadOnlyList<DeviceDiagnostics>> GetDiagnosticsAsync() => await _client.GetDiagnosticsAsync();
     public async Task<IReadOnlyList<DeviceEvent>> GetEventsAsync(string channel, string device) => await _client.GetEventsAsync(channel, device);
     public async Task<DeviceTest> TestDeviceAsync(ChannelConfig channel, DeviceConfig device) => await _client.TestDeviceAsync(channel.Name, device.Name);
+    public async Task<DeviceTest> TestChannelAsync(ChannelConfig channel, DeviceConfig? device)
+    {
+        try { return await _client.TestChannelAsync(channel, device); }
+        catch (ServiceApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
+        {
+            return new DeviceTest(false, "The service is an older version that can't test a channel before it is saved. "
+                + "Finish the wizard, save, and use Test Connection on the device, or update the service.", 0, []);
+        }
+    }
+
     public async Task<IReadOnlyList<OutputStatus>> GetOutputStatusAsync() => await _client.GetOutputStatusAsync();
     public async Task<IReadOnlyList<Finding>> GetSecurityReportAsync() => await _client.GetSecurityReportAsync();
 
@@ -114,6 +124,19 @@ public sealed class RemoteBackend : IGatewayBackend
         {
             // A channel that isn't saved to the service yet (or saved with another driver): browse with the settings alone.
             return await _client.BrowseOpcUaAsync(new OpcUaBrowseRequest(null, new Dictionary<string, string>(channel.Settings), nodeId));
+        }
+    }
+
+    public async Task<OpcUaBrowseResult> BrowseOpcUaTreeAsync(ChannelConfig channel, string? nodeId, int? maxVariables, CancellationToken ct)
+    {
+        try
+        {
+            return await _client.BrowseOpcUaAsync(new OpcUaBrowseRequest(channel.Name, new Dictionary<string, string>(channel.Settings), nodeId, true, maxVariables), ct);
+        }
+        catch (ServiceApiException ex) when (ex.Status is System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.BadRequest
+                                              && ex.Message.Contains("hannel", StringComparison.Ordinal))
+        {
+            return await _client.BrowseOpcUaAsync(new OpcUaBrowseRequest(null, new Dictionary<string, string>(channel.Settings), nodeId, true, maxVariables), ct);
         }
     }
 

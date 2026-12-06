@@ -5,7 +5,7 @@
         Title="Connect to Service" Width="520" SizeToContent="Height"
         CanResize="False" ShowInTaskbar="False" WindowStartupLocation="CenterOwner">
   <StackPanel Margin="24,20" Spacing="12">
-    <TextBlock Text="Connect to a headless RizzServer" Classes="pageTitle" FontSize="20" />
+    <TextBlock Text="Connect to a headless RizzServer" Classes="pageTitle" FontSize="16" />
     <TextBlock Classes="caption" TextWrapping="Wrap" Opacity="0.75"
                Text="Edit and run the project of a RizzServer service (Windows service, Linux daemon or Docker container) from this window. Close this app any time; the service keeps running." />
 

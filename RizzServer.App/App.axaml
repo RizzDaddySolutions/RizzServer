@@ -23,6 +23,9 @@
           <SolidColorBrush x:Key="ToolHoverBorderBrush" Color="#9DB8DB" />
           <SolidColorBrush x:Key="TreeIconFillBrush" Color="#B7C7DD" />
           <SolidColorBrush x:Key="TreeIconStrokeBrush" Color="#33557F" />
+          <SolidColorBrush x:Key="CheckBoxBoxBrush" Color="#FFFFFF" />
+          <SolidColorBrush x:Key="CheckBoxBoxBorderBrush" Color="#7A8794" />
+          <SolidColorBrush x:Key="CheckBoxBoxHoverBorderBrush" Color="#0078D4" />
         </ResourceDictionary>
 
         <ResourceDictionary x:Key="Dark">
@@ -42,6 +45,9 @@
           <SolidColorBrush x:Key="ToolHoverBorderBrush" Color="#4A6A8A" />
           <SolidColorBrush x:Key="TreeIconFillBrush" Color="#3B5675" />
           <SolidColorBrush x:Key="TreeIconStrokeBrush" Color="#7FB6EA" />
+          <SolidColorBrush x:Key="CheckBoxBoxBrush" Color="#1F1F1F" />
+          <SolidColorBrush x:Key="CheckBoxBoxBorderBrush" Color="#8A939B" />
+          <SolidColorBrush x:Key="CheckBoxBoxHoverBorderBrush" Color="#60CDFF" />
         </ResourceDictionary>
       </ResourceDictionary.ThemeDictionaries>
 
@@ -70,6 +76,46 @@
       <StreamGeometry x:Key="ServerIcon">M2,2 H14 V6 H2 Z M2,8 H14 V12 H2 Z M4,3.5 H6 V4.5 H4 Z M4,9.5 H6 V10.5 H4 Z</StreamGeometry>
       <StreamGeometry x:Key="TableIcon">M1,2 H15 V14 H1 Z M1,6 H15 M6,2 V14</StreamGeometry>
       <StreamGeometry x:Key="ProjectIcon">M2,1 H10 L13,4 V15 H2 Z M10,1 V4 H13</StreamGeometry>
+      <StreamGeometry x:Key="TagIcon">M8,1.5 L14.5,8 L8,14.5 L1.5,8 Z</StreamGeometry>
+      <StreamGeometry x:Key="MethodIcon">M3,2 H13 V14 H3 Z M6,11 L7.5,5 H10 M6.5,8 H9.5</StreamGeometry>
+      <StreamGeometry x:Key="CheckGlyph">M1.5,5 L4,7.5 L8.5,2.5</StreamGeometry>
+
+      <!-- One font size everywhere: the size of the project tree. Fluent's controls (text boxes, combo boxes, buttons, menus,
+           grids) otherwise use 14. -->
+      <x:Double x:Key="ControlContentThemeFontSize">12</x:Double>
+
+      <!-- Small (13 px) checkbox for trees and lists, like desktop OPC tools. Ticked = accent blue, indeterminate = a bar. -->
+      <ControlTheme x:Key="CompactCheckBox" TargetType="CheckBox">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Template">
+          <ControlTemplate>
+            <Border Background="Transparent" Padding="1">
+              <Border x:Name="Box" Width="13" Height="13" CornerRadius="2" BorderThickness="1"
+                      Background="{DynamicResource CheckBoxBoxBrush}" BorderBrush="{DynamicResource CheckBoxBoxBorderBrush}">
+                <Panel>
+                  <Path x:Name="Check" Data="{StaticResource CheckGlyph}" Stroke="White" StrokeThickness="1.6"
+                        Width="10" Height="10" Stretch="None" HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Margin="0,0,0,0" IsVisible="False" />
+                  <Border x:Name="Bar" Width="7" Height="7" Background="#0078D4" CornerRadius="1" IsVisible="False" />
+                </Panel>
+              </Border>
+            </Border>
+          </ControlTemplate>
+        </Setter>
+        <Style Selector="^:pointerover /template/ Border#Box">
+          <Setter Property="BorderBrush" Value="{DynamicResource CheckBoxBoxHoverBorderBrush}" />
+        </Style>
+        <Style Selector="^:checked /template/ Border#Box">
+          <Setter Property="Background" Value="#0078D4" />
+          <Setter Property="BorderBrush" Value="#0078D4" />
+        </Style>
+        <Style Selector="^:checked /template/ Path#Check"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="^:indeterminate /template/ Border#Bar"><Setter Property="IsVisible" Value="True" /></Style>
+        <Style Selector="^:disabled"><Setter Property="Opacity" Value="0.45" /></Style>
+      </ControlTheme>
     </ResourceDictionary>
   </Application.Resources>
 
@@ -83,6 +129,10 @@
     <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml" />
 
     <Style Selector="Window">
+      <Setter Property="FontSize" Value="12" />
+    </Style>
+    <!-- Controls whose theme sets its own font size: same size as the tree (ControlContentThemeFontSize covers most). -->
+    <Style Selector="TextBox, ComboBox, ComboBoxItem, Button, ToggleButton, MenuItem, ListBoxItem, TreeViewItem, CheckBox, RadioButton, TabItem, ToolTip, NumericUpDown, AutoCompleteBox, DataGridCell, DataGridColumnHeader, Expander">
       <Setter Property="FontSize" Value="12" />
     </Style>
 
@@ -155,7 +205,8 @@
       <Setter Property="VerticalContentAlignment" Value="Center" />
     </Style>
     <Style Selector="Border.prop-value CheckBox">
-      <Setter Property="Margin" Value="8,0" />
+      <Setter Property="Theme" Value="{StaticResource CompactCheckBox}" />
+      <Setter Property="Margin" Value="7,0" />
     </Style>
 
     <Style Selector="Button.tool">

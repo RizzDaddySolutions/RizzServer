@@ -45,6 +45,9 @@ public interface IGatewayBackend : IDisposable
     /// <summary>Connects to the device on its own and reads its tags. A remote service tests the device as stored there: save first.</summary>
     Task<DeviceTest> TestDeviceAsync(ChannelConfig channel, DeviceConfig device);
 
+    /// <summary>Connects with the settings of a channel that isn't saved yet (New Channel wizard), using a device with the given (or default) settings.</summary>
+    Task<DeviceTest> TestChannelAsync(ChannelConfig channel, DeviceConfig? device);
+
     Task<IReadOnlyList<OutputStatus>> GetOutputStatusAsync();
     Task<IReadOnlyList<Finding>> GetSecurityReportAsync();
 
@@ -52,6 +55,12 @@ public interface IGatewayBackend : IDisposable
 
     /// <summary>Lists the children of a node on the remote server of an OPC UA client channel, with the channel's current (unsaved) settings.</summary>
     Task<OpcUaBrowseResult> BrowseOpcUaAsync(ChannelConfig channel, string? nodeId);
+
+    /// <summary>
+    /// Walks the whole subtree below a node in one call (see <see cref="OpcUaBrowseRequest.Recursive"/>). An older service
+    /// answers with the node's children only and <see cref="OpcUaBrowseResult.Recursive"/> false: the caller then walks it itself.
+    /// </summary>
+    Task<OpcUaBrowseResult> BrowseOpcUaTreeAsync(ChannelConfig channel, string? nodeId, int? maxVariables, CancellationToken ct);
 
     Task<IReadOnlyList<OpcUaCertificate>> GetOpcUaCertificatesAsync();
     Task TrustOpcUaCertificateAsync(string thumbprint);
@@ -104,11 +113,28 @@ public sealed class LocalBackend(GatewayRuntime runtime) : IGatewayBackend
     public async Task<DeviceTest> TestDeviceAsync(ChannelConfig channel, DeviceConfig device) =>
         await Commissioning.TestAsync(Runtime.Engine.Factory, channel, device, TimeSpan.FromSeconds(8));
 
+    public async Task<DeviceTest> TestChannelAsync(ChannelConfig channel, DeviceConfig? device)
+    {
+        var probe = ConfigStore.Clone(channel);
+        probe.Devices.Clear();
+        if (string.IsNullOrWhiteSpace(probe.Name)) probe.Name = "Test";
+        var d = device is null ? new DeviceConfig() : ConfigStore.Clone(device);
+        if (string.IsNullOrWhiteSpace(d.Name)) d.Name = "Test";
+        var errors = new List<string>();
+        ConfigValidator.ValidateChannel(probe, [], errors);
+        if (errors.Count > 0) return new DeviceTest(false, string.Join(Environment.NewLine, errors), 0, []);
+        return await Commissioning.TestAsync(Runtime.Engine.Factory, probe, d, TimeSpan.FromSeconds(8));
+    }
+
     public Task<IReadOnlyList<OutputStatus>> GetOutputStatusAsync() => Task.FromResult(Runtime.Outputs.Statuses);
     public Task<IReadOnlyList<Finding>> GetSecurityReportAsync() => Task.FromResult<IReadOnlyList<Finding>>(SecurityReport.Check(Runtime.Config, null));
 
     public Task<OpcUaBrowseResult> BrowseOpcUaAsync(ChannelConfig channel, string? nodeId) =>
         OpcUaClientSupport.BrowseAsync(OpcUaClientSettings.From(SecretStore.ExpandReferences(channel.Settings)), nodeId, TimeSpan.FromSeconds(20));
+
+    public Task<OpcUaBrowseResult> BrowseOpcUaTreeAsync(ChannelConfig channel, string? nodeId, int? maxVariables, CancellationToken ct) =>
+        OpcUaClientSupport.BrowseTreeAsync(OpcUaClientSettings.From(SecretStore.ExpandReferences(channel.Settings)), nodeId, maxVariables,
+            TimeSpan.FromSeconds(120), ct);
 
     public Task<IReadOnlyList<OpcUaCertificate>> GetOpcUaCertificatesAsync() => Task.FromResult(OpcUaClientSupport.ListCertificates());
 

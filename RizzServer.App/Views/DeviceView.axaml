@@ -48,10 +48,10 @@
         <Border Classes="section"><TextBlock Text="Diagnostics and commissioning" /></Border>
         <Grid ColumnDefinitions="*,Auto" Margin="8,6">
           <StackPanel Spacing="4">
-            <TextBlock Text="{Binding DiagnosticsText}" FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap" />
-            <TextBlock Text="{Binding EventsText}" FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap"
+            <TextBlock Text="{Binding DiagnosticsText}" TextWrapping="Wrap" />
+            <TextBlock Text="{Binding EventsText}" TextWrapping="Wrap"
                        Foreground="{DynamicResource MutedBrush}" IsVisible="{Binding EventsText.Length}" />
-            <TextBlock Text="{Binding TestText}" FontFamily="Consolas,Menlo,monospace" TextWrapping="Wrap" IsVisible="{Binding TestText.Length}" />
+            <TextBlock Text="{Binding TestText}" TextWrapping="Wrap" IsVisible="{Binding TestText.Length}" />
           </StackPanel>
           <Button Grid.Column="1" VerticalAlignment="Top" Content="Test connection" Command="{Binding TestConnectionCommand}"
                   ToolTip.Tip="Connect to this device on its own and read its tags once" />
