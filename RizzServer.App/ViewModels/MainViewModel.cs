@@ -81,6 +81,21 @@ public sealed partial class MainViewModel : ObservableObject, INavHost
     [RelayCommand]
     private void OpenDesigner() => ShowDesigner?.Invoke();
 
+    /// <summary>Shows Browse Server modally; returns the number of tags added. Set by the window.</summary>
+    public Func<OpcUaBrowserViewModel, Task<int>>? ShowOpcUaBrowser { get; set; }
+
+    /// <summary>Shows the OPC UA client certificate list. Set by the window.</summary>
+    public Func<Task>? ShowOpcUaCertificates { get; set; }
+
+    [RelayCommand]
+    public Task ShowOpcUaCertificatesAsync() => ShowOpcUaCertificates?.Invoke() ?? Task.CompletedTask;
+
+    public async Task BrowseOpcUaAsync(DeviceNode device)
+    {
+        if (ShowOpcUaBrowser is null || ChannelOf(device) is not { } owner || owner.Config.DriverType != DriverType.OpcUa) return;
+        await ShowOpcUaBrowser(new OpcUaBrowserViewModel(owner.Config, device.Config));
+    }
+
     [ObservableProperty] private NavNode? _selectedNode;
     [ObservableProperty] private bool _logVisible = UiSettings.Instance.LogVisible;
 

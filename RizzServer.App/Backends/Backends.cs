@@ -1,4 +1,6 @@
 using RizzServer.Core;
+using RizzServer.Core.Api;
+using RizzServer.Drivers;
 using RizzServer.Server;
 
 namespace RizzServer.App.Backends;
@@ -45,6 +47,15 @@ public interface IGatewayBackend : IDisposable
 
     Task<IReadOnlyList<OutputStatus>> GetOutputStatusAsync();
     Task<IReadOnlyList<Finding>> GetSecurityReportAsync();
+
+    // ---- OPC UA client channels (browsing runs where the channel runs: here, or on the service) ----
+
+    /// <summary>Lists the children of a node on the remote server of an OPC UA client channel, with the channel's current (unsaved) settings.</summary>
+    Task<OpcUaBrowseResult> BrowseOpcUaAsync(ChannelConfig channel, string? nodeId);
+
+    Task<IReadOnlyList<OpcUaCertificate>> GetOpcUaCertificatesAsync();
+    Task TrustOpcUaCertificateAsync(string thumbprint);
+    Task RemoveOpcUaCertificateAsync(string thumbprint);
 }
 
 /// <summary>The project file on this machine and the in-process runtime.</summary>
@@ -95,6 +106,23 @@ public sealed class LocalBackend(GatewayRuntime runtime) : IGatewayBackend
 
     public Task<IReadOnlyList<OutputStatus>> GetOutputStatusAsync() => Task.FromResult(Runtime.Outputs.Statuses);
     public Task<IReadOnlyList<Finding>> GetSecurityReportAsync() => Task.FromResult<IReadOnlyList<Finding>>(SecurityReport.Check(Runtime.Config, null));
+
+    public Task<OpcUaBrowseResult> BrowseOpcUaAsync(ChannelConfig channel, string? nodeId) =>
+        OpcUaClientSupport.BrowseAsync(OpcUaClientSettings.From(SecretStore.ExpandReferences(channel.Settings)), nodeId, TimeSpan.FromSeconds(20));
+
+    public Task<IReadOnlyList<OpcUaCertificate>> GetOpcUaCertificatesAsync() => Task.FromResult(OpcUaClientSupport.ListCertificates());
+
+    public Task TrustOpcUaCertificateAsync(string thumbprint)
+    {
+        if (!OpcUaClientSupport.Trust(thumbprint)) throw new InvalidOperationException("That certificate is no longer in the rejected list.");
+        return Task.CompletedTask;
+    }
+
+    public Task RemoveOpcUaCertificateAsync(string thumbprint)
+    {
+        OpcUaClientSupport.Remove(thumbprint);
+        return Task.CompletedTask;
+    }
 
     public void Dispose() { }
 }

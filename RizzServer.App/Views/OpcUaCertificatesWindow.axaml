@@ -1,0 +1,40 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="RizzServer.App.Views.OpcUaCertificatesWindow"
+        Icon="/Assets/icon.ico"
+        Title="OPC UA Client Certificates" Width="760" Height="440" MinWidth="560" MinHeight="300"
+        CanResize="True" WindowStartupLocation="CenterOwner" ShowInTaskbar="False">
+  <DockPanel>
+    <Border DockPanel.Dock="Top" Classes="section" Padding="16,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <StackPanel Spacing="2">
+          <TextBlock Text="Server certificates of OPC UA client channels" />
+          <TextBlock Text="{Binding Where}" FontWeight="Normal" Foreground="{DynamicResource MutedBrush}" />
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+          <Button Classes="tool" Command="{Binding TrustCommand}" ToolTip.Tip="Trust the selected rejected certificate">
+            <TextBlock Text="Trust" />
+          </Button>
+          <Button Classes="tool" Command="{Binding RemoveCommand}" ToolTip.Tip="Forget the selected certificate; the server is rejected again on the next connection">
+            <TextBlock Text="Remove" />
+          </Button>
+          <Button Classes="tool" Command="{Binding RefreshCommand}"><TextBlock Text="Refresh" /></Button>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource ChromeBrush}" BorderBrush="{DynamicResource LineBrush}"
+            BorderThickness="0,1,0,0" Padding="16,8">
+      <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+    </Border>
+    <DataGrid ItemsSource="{Binding Certificates}" SelectedItem="{Binding Selected}" IsReadOnly="True"
+              AutoGenerateColumns="False" CanUserSortColumns="True" Margin="0">
+      <DataGrid.Columns>
+        <DataGridTextColumn Header="Status" Binding="{Binding Store}" Width="90" />
+        <DataGridTextColumn Header="Subject" Binding="{Binding Subject}" Width="2*" />
+        <DataGridTextColumn Header="Expires" Binding="{Binding NotAfter, StringFormat='{}{0:yyyy-MM-dd}'}" Width="100" />
+        <DataGridTextColumn Header="Application URI" Binding="{Binding ApplicationUri}" Width="*" />
+        <DataGridTextColumn Header="Thumbprint" Binding="{Binding Thumbprint}" Width="*" />
+      </DataGrid.Columns>
+    </DataGrid>
+  </DockPanel>
+</Window>

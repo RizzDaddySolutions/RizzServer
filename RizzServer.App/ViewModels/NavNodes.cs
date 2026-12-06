@@ -93,6 +93,16 @@ public abstract partial class NavNode : ObservableObject
 
     protected static MenuEntry Sep() => MenuEntry.Separator();
 
+    /// <summary>Builds the menu again on next use (its items depend on something that changed, such as the driver).</summary>
+    protected void ResetMenu()
+    {
+        if (_menu is null) return;
+        App.PropertyChanged -= OnAppChanged;
+        _menu = null;
+        _menuCommands.Clear();
+        OnPropertyChanged(nameof(MenuEntries));
+    }
+
     /// <summary>Re-evaluates every menu item's enabled state (editing is locked while the runtime runs).</summary>
     protected void NotifyMenu()
     {
@@ -316,6 +326,11 @@ public sealed partial class ChannelNode : NavNode
         _toggleEntry = Item(ToggleHeader, () => Config.Enabled = !Config.Enabled, () => Editable);
         yield return _toggleEntry;
         yield return Item("Duplicate Channel", () => Host?.DuplicateChannel(this), () => Editable);
+        if (Config.DriverType == DriverType.OpcUa)
+        {
+            yield return Sep();
+            yield return ItemAsync("OPC UA Client Certificates…", () => Host?.ShowOpcUaCertificatesAsync() ?? Task.CompletedTask);
+        }
         yield return Sep();
         yield return ItemAsync("Delete Channel", () => Host?.DeleteNodeAsync(this) ?? Task.CompletedTask, () => Editable);
     }
@@ -382,6 +397,7 @@ public sealed partial class ChannelNode : NavNode
                 Config.Settings.Clear();
                 foreach (var d in Config.Devices) d.Settings.Clear();
                 RebuildSettings();
+                ResetMenu();
                 break;
             case nameof(ChannelConfig.Enabled):
                 if (_toggleEntry is not null) _toggleEntry.Header = ToggleHeader;
@@ -549,6 +565,7 @@ public sealed partial class DeviceNode : NavNode
     protected override IEnumerable<MenuEntry> CreateMenu()
     {
         yield return Item("New Tag", () => AddTagCommand.Execute(null), () => Editable);
+        if (IsOpcUa) yield return ItemAsync("Browse Server for Tags…", () => BrowseServerCommand.ExecuteAsync(null));
         yield return ItemAsync("Import Tags from CSV…", () => ImportTagsCommand.ExecuteAsync(null), () => Editable);
         yield return ItemAsync("Export Tags to CSV…", () => ExportTagsCommand.ExecuteAsync(null));
         yield return Sep();
@@ -573,7 +590,7 @@ public sealed partial class DeviceNode : NavNode
 
     private void OnChannelChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName == nameof(ChannelConfig.DriverType)) { RebuildSettings(); NotifyMenu(); }
+        if (e.PropertyName == nameof(ChannelConfig.DriverType)) { RebuildSettings(); ResetMenu(); OnPropertyChanged(nameof(IsOpcUa)); }
         else if (e.PropertyName == nameof(ChannelConfig.Name)) OnPropertyChanged(nameof(ChannelName));
     }
 
@@ -610,6 +627,12 @@ public sealed partial class DeviceNode : NavNode
             : string.IsNullOrEmpty(_runtime.Message) ? _runtime.State.ToString() : $"{_runtime.State}: {_runtime.Message}";
         StateBrush = BrushFor(_runtime?.State, enabled);
     });
+
+    /// <summary>True for a device of an OPC UA client channel (shows Browse Server).</summary>
+    public bool IsOpcUa => _channel.DriverType == DriverType.OpcUa;
+
+    [RelayCommand]
+    private Task BrowseServerAsync() => Host?.BrowseOpcUaAsync(this) ?? Task.CompletedTask;
 
     [RelayCommand]
     private void AddTag()

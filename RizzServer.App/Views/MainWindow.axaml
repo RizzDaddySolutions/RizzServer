@@ -62,6 +62,7 @@
       </MenuItem>
       <MenuItem Header="_Tools">
         <MenuItem Header="_Protocol Designer…" Command="{Binding OpenDesignerCommand}" />
+        <MenuItem Header="OPC UA Client _Certificates…" Command="{Binding ShowOpcUaCertificatesCommand}" />
       </MenuItem>
       <MenuItem Header="_Runtime">
         <MenuItem Header="_Start" Command="{Binding App.StartCommand}" />

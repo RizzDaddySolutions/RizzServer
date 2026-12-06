@@ -65,6 +65,10 @@
         <TextBlock Grid.Column="1" Text="{Binding AddressHint, StringFormat='Address: {0}'}" TextTrimming="CharacterEllipsis"
                    Foreground="{DynamicResource MutedBrush}" FontWeight="Normal" VerticalAlignment="Center" />
         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+          <Button Classes="tool" Command="{Binding BrowseServerCommand}" IsVisible="{Binding IsOpcUa}"
+                  ToolTip.Tip="Connect to the OPC UA server and pick variables to add as tags">
+            <TextBlock Text="Browse Server…" />
+          </Button>
           <Button Classes="tool" Command="{Binding ImportTagsCommand}" ToolTip.Tip="Add or update tags from a CSV file">
             <TextBlock Text="Import CSV…" />
           </Button>

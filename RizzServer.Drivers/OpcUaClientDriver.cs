@@ -1,9 +1,8 @@
 using System.Globalization;
-using System.Text;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Logging;
 using Opc.Ua;
 using Opc.Ua.Client;
-using Opc.Ua.Configuration;
 using RizzServer.Core;
 
 namespace RizzServer.Drivers;
@@ -14,8 +13,6 @@ namespace RizzServer.Drivers;
 /// </summary>
 public sealed class OpcUaClientDriver : DriverBase
 {
-    private static readonly SemaphoreSlim CertLock = new(1, 1);
-
     private Session? _session;
     private Subscription? _subscription;
     private volatile bool _lost;
@@ -23,66 +20,21 @@ public sealed class OpcUaClientDriver : DriverBase
 
     public OpcUaClientDriver(ConnectionConfig config, ILogger log) : base(config, log) { }
 
-    private async Task<ApplicationConfiguration> CreateConfigurationAsync()
-    {
-        var pki = Path.Combine(ConfigStore.DataDirectory, "pki-client");
-        var host = Utils.GetHostName();
-        var config = new ApplicationConfiguration
-        {
-            ApplicationName = "RizzServer Client",
-            ApplicationType = ApplicationType.Client,
-            ApplicationUri = $"urn:{host}:RizzServer:Client",
-            ProductUri = "urn:rizzserver:client",
-            SecurityConfiguration = new SecurityConfiguration
-            {
-                ApplicationCertificate = new CertificateIdentifier
-                {
-                    StoreType = "Directory",
-                    StorePath = Path.Combine(pki, "own"),
-                    SubjectName = $"CN=RizzServer Client, O=RizzServer, DC={host}",
-                },
-                TrustedIssuerCertificates = new CertificateTrustList { StoreType = "Directory", StorePath = Path.Combine(pki, "issuer") },
-                TrustedPeerCertificates = new CertificateTrustList { StoreType = "Directory", StorePath = Path.Combine(pki, "trusted") },
-                RejectedCertificateStore = new CertificateStoreIdentifier { StoreType = "Directory", StorePath = Path.Combine(pki, "rejected") },
-                AutoAcceptUntrustedCertificates = Config.SettingBool("AutoAcceptCertificates", true),
-                AddAppCertToTrustedStore = true,
-            },
-            TransportQuotas = new TransportQuotas { OperationTimeout = 15000 },
-            ClientConfiguration = new ClientConfiguration { DefaultSessionTimeout = 60000 },
-            TraceConfiguration = new TraceConfiguration(),
-        };
-
-        await config.Validate(ApplicationType.Client);
-        if (Config.SettingBool("AutoAcceptCertificates", true))
-            config.CertificateValidator.CertificateValidation += (_, e) => e.Accept = true;
-
-        await CertLock.WaitAsync();
-        try
-        {
-            var app = new ApplicationInstance(config) { ApplicationName = "RizzServer Client", ApplicationType = ApplicationType.Client };
-            if (!await app.CheckApplicationInstanceCertificates(false, 2048))
-                throw new InvalidOperationException("Client application certificate could not be created.");
-        }
-        finally { CertLock.Release(); }
-        return config;
-    }
-
     protected override async Task ConnectAsync(CancellationToken ct)
     {
         _lost = false;
-        var url = Config.Setting("EndpointUrl", "opc.tcp://localhost:4840");
-        var secure = !Config.Setting("Security", "None").Equals("None", StringComparison.OrdinalIgnoreCase);
-
-        var config = await CreateConfigurationAsync();
-        var description = CoreClientUtils.SelectEndpoint(config, url, secure);
-        var endpoint = new ConfiguredEndpoint(null, description, EndpointConfiguration.Create(config));
-
-        var user = Config.Setting("Username");
-        IUserIdentity identity = user.Length == 0
-            ? new UserIdentity()
-            : new UserIdentity(user, Encoding.UTF8.GetBytes(Config.Setting("Password")));
-
-        _session = await Session.Create(config, endpoint, false, "RizzServer", 60000, identity, null, ct);
+        var settings = OpcUaClientSettings.From(Config);
+        X509Certificate2? rejected = null;
+        var config = await OpcUaClientSupport.CreateConfigurationAsync(settings.AutoAcceptCertificates, c => rejected = c);
+        try
+        {
+            _session = await OpcUaClientSupport.OpenSessionAsync(config, settings, "RizzServer", ct);
+        }
+        catch (Exception) when (rejected is not null)
+        {
+            throw new IOException($"The server's certificate ({rejected.Subject}, thumbprint {rejected.Thumbprint}) is not trusted. " +
+                "Trust it under OPC UA Client Certificates, or browse the server and choose Trust.");
+        }
         _session.KeepAlive += (_, e) => { if (ServiceResult.IsBad(e.Status)) _lost = true; };
 
         _nodes.Clear();

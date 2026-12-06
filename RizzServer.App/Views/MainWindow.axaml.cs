@@ -100,6 +100,8 @@ public partial class MainWindow : Window
         vm.ShowAbout = () => new AboutWindow().ShowDialog(this);
         vm.ShowTemplateDialog = (templates, channel) => Dialogs.TemplateAsync(this, templates, channel);
         vm.ShowWizard = wizard => WizardWindow.RunAsync(this, wizard);
+        vm.ShowOpcUaBrowser = browser => OpcUaBrowserWindow.RunAsync(this, browser);
+        vm.ShowOpcUaCertificates = () => new OpcUaCertificatesWindow().ShowDialog(this);
 
         FileService.PasteText = async () => Clipboard is { } c ? await c.TryGetTextAsync() : null;
         vm.ShowDesigner = () =>

@@ -103,6 +103,7 @@ OutputsApi.Map(api);
 SecurityApi.Map(api);
 RedundancyApi.Map(api);
 CommissioningApi.Map(api);
+OpcUaClientApi.Map(api);
 
 await app.RunAsync();
 return 0;

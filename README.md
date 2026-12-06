@@ -13,7 +13,7 @@ A cross-platform (Windows, Linux, macOS) OPC UA server with an Avalonia desktop 
 | RS-232 binary frames | System.IO.Ports | `offset:type[:scale]` e.g. `4:i16:0.1`, `6:f32le`, `3:bit2` (header sync, fixed/length-field frames, Sum8/Xor8/CRC16 check; writes via a template: ``4:i16:0.1\|AA55 05 {v} {ck}``) |
 | MQTT | MQTTnet | `topic` or `topic\|json.path` (wildcards `+`/`#` allowed for reads) |
 | OPC DA (classic, Windows only) | OPC Automation (late-bound COM) | OPC item ID |
-| OPC UA client | OPC Foundation stack | NodeId string, e.g. `ns=2;s=Pressure`, `i=2258` (subscription; anonymous or user/password; read/write) |
+| OPC UA client | OPC Foundation stack | NodeId string, e.g. `ns=2;s=Pressure`, `i=2258`, or pick nodes with **Browse Server** (subscription; security None/Sign/SignAndEncrypt with a chosen policy; anonymous or user/password; read/write). See [OPC UA client channels](#opc-ua-client-channels). |
 
 ## Layout
 
@@ -33,6 +33,16 @@ As in Kepware: a **channel** is the communication link (driver plus shared setti
 - Configs saved by the earlier single-level version are migrated automatically: each old connection becomes a channel with one device named `Device1`, so tag NodeIds gain a `Device1` level.
 
 Writable tags push OPC UA writes back to the device through the owning driver.
+
+### OPC UA client channels
+
+An OPC UA client channel connects to another OPC UA server (a PLC, another gateway, a SCADA server) and republishes its variables as RizzServer tags.
+
+- **Channel settings**: endpoint URL (`opc.tcp://host:4840/path`), security mode (`None`, `Sign`, `SignAndEncrypt`, or `Secure` for the best the server offers), security policy (`Auto` picks the strongest the server offers for that mode, or name one: `Basic256Sha256`, `Aes128_Sha256_RsaOaep`, `Aes256_Sha256_RsaPss`), username and password (blank = anonymous) and *Auto-accept server certificate* (default `False`).
+- **Browse Server**: on a device of the channel, click **Browse Server…** above the tag grid (or right-click the device). The tree shows the server's Objects folder; expand folders, tick variables (or select a folder and **Tick All in Folder**) and click **Add Tags**. Each tag gets the node's display name, its NodeId as address, the closest data type (arrays, structures and other types become `String`), ReadWrite access when the server allows writes, and the node's description. Nodes the device already has are skipped. When connected to a service, browsing runs on the service, so the remote server is reached from where the channel runs.
+- **Server certificates**: with auto-accept off, the first connection to a server fails with *certificate not trusted* and its certificate is kept as *Rejected*. Trust it with **Trust and Connect** in Browse Server, or under **Tools ▸ OPC UA Client Certificates…** (also on the channel's right-click menu), after checking the thumbprint with the server's owner. The certificates live in `pki-client/` in the data folder (`trusted/certs`, `rejected/certs`). A server whose certificate is signed by a CA also needs the CA certificate in `pki-client/issuer/certs`. Channels created before this version keep their stored auto-accept setting.
+- **API**: `POST /api/v1/commissioning/opcua-browse` (`{"channel": "Plant", "nodeId": "ns=2;s=Line1"}`, or connection `settings` for a channel that isn't saved yet), `GET /api/v1/opcua-client/certificates`, `POST /api/v1/opcua-client/certificates/{thumbprint}/trust` and `DELETE /api/v1/opcua-client/certificates/{thumbprint}`. Browsing needs an Operator key; trusting and removing certificates need an Admin key.
+- The security review flags OPC UA client channels that auto-accept certificates or talk to a remote server without encryption.
 
 ## Run
 

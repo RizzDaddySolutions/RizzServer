@@ -35,6 +35,7 @@ The service installations in this manual set an explicit folder instead:
 | `service.json` | Service | API addresses, API key hashes, HTTPS certificate settings. |
 | `service-cert.pfx` | Service | Self-signed HTTPS certificate, when HTTPS is on and no `CertificatePath` is set. |
 | `pki/` | App and service | OPC UA application instance certificate, trusted and rejected client certificates. |
+| `pki-client/` | App and service | Certificate of RizzServer's OPC UA client (used by OPC UA client channels), and the trusted and rejected certificates of the servers those channels connect to. |
 | `audit.log` | Service | Hash-chained audit trail (`rizzserver-service audit verify`). |
 | `ui-settings.json` | App | Theme, window sizes and positions, pane sizes, last service address. **No API keys.** |
 | `plugins/` | You | Driver plugins (also searched next to the program). |

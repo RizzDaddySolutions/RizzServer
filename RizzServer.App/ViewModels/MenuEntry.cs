@@ -37,6 +37,9 @@ public interface INavHost
     Task<bool> ConfirmAsync(string text);
     Task AddDeviceFromTemplateAsync(ChannelNode channel);
     Task SaveDeviceAsTemplateAsync(DeviceNode device);
+    /// <summary>Browse Server for an OPC UA client device: pick remote variables and add them as tags.</summary>
+    Task BrowseOpcUaAsync(DeviceNode device);
+    Task ShowOpcUaCertificatesAsync();
 }
 
 /// <summary>Set by the main view model so nodes can reach it without a reference chain.</summary>
