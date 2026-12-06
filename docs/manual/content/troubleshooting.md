@@ -41,6 +41,13 @@ printed. The same two commands fix it.
 | **Certificate changed** | The service has a new certificate (renewed or replaced), or something intercepts the connection | Compare the new fingerprint with the server's before trusting it |
 | *Stop the local runtime before connecting to a service* | The app's own runtime is running | **Stop Runtime**, then connect |
 
+## Saving to a service fails with "does not support these settings"
+
+The desktop app is newer than the service. Settings that the older service does not know are left out automatically
+when they still have their default value. The message lists the ones you changed, which that service would lose.
+Update the service (see [Upgrades, backups and removal](maintenance.md#upgrade)), or set those settings back to their
+defaults and save again.
+
 ## The key is asked for every time
 
 - **Remember the key on this computer** was cleared, or is greyed out: the app found no secure store (Linux without a
