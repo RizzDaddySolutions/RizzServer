@@ -59,6 +59,9 @@ public sealed class ServiceClient : IDisposable
 
     // ---- runtime ----
     public Task<StatusBody> GetStatusAsync(CancellationToken ct = default) => GetAsync<StatusBody>("api/v1/runtime", ct);
+
+    /// <summary>The drivers the service has and the settings each accepts.</summary>
+    public Task<List<DriverCatalogBody>> GetDriversAsync(CancellationToken ct = default) => GetAsync<List<DriverCatalogBody>>("api/v1/drivers", ct);
     public Task<StatusBody> StartAsync(CancellationToken ct = default) => PostAsync<StatusBody>("api/v1/runtime/start", ct);
     public Task<StatusBody> StopAsync(CancellationToken ct = default) => PostAsync<StatusBody>("api/v1/runtime/stop", ct);
     public Task<StatusBody> RestartAsync(CancellationToken ct = default) => PostAsync<StatusBody>("api/v1/runtime/restart", ct);

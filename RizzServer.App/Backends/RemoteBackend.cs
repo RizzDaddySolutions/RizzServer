@@ -169,6 +169,16 @@ public sealed class RemoteBackend : IGatewayBackend
             });
     }
 
+    private List<DriverCatalogBody>? _serviceDrivers;
+
+    /// <summary>The service's driver catalog, read once per connection. Null when it can't be read (then nothing is adapted).</summary>
+    private async Task<List<DriverCatalogBody>?> ServiceDriversAsync()
+    {
+        if (_serviceDrivers is not null) return _serviceDrivers;
+        try { return _serviceDrivers = await _client.GetDriversAsync(); }
+        catch (ServiceApiException) { return null; }
+    }
+
     public async Task ReloadAsync(CancellationToken ct = default)
     {
         var project = await _client.GetProjectAsync(ct);
@@ -180,7 +190,21 @@ public sealed class RemoteBackend : IGatewayBackend
         try
         {
             var server = ServerBody.From(Config.Server);
-            await _client.PutProjectAsync(Body(server));
+            var body = Body(server);
+
+            // An older service refuses settings it doesn't know. Send it a copy without the ones that still hold this
+            // app's default; report the ones that don't, rather than losing them on that service.
+            if (await ServiceDriversAsync() is { } drivers)
+            {
+                body = JsonSerializer.Deserialize<ProjectBody>(JsonSerializer.Serialize(body, SnapshotOptions), SnapshotOptions)!;
+                var unsupported = ServiceCompatibility.Adapt(body, drivers, out _);
+                if (unsupported.Count > 0)
+                    return "The service runs an older version of RizzServer that does not support these settings:"
+                        + Environment.NewLine + string.Join(Environment.NewLine, unsupported.Select(u => "• " + u))
+                        + Environment.NewLine + "Update the service, or set them back to their defaults, then save again.";
+            }
+
+            await _client.PutProjectAsync(body);
             _snapshot = Snapshot();
             return null;
         }
